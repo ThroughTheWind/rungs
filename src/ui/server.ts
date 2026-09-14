@@ -166,7 +166,11 @@ export async function startUi(options: UiOptions) {
           snapshot = {
             ...value,
             readOnly: !!options.readOnly,
-            jobs: [...jobs.values()].map(({ id, status, startedAt }) => ({ id, status, startedAt })),
+            jobs: [...jobs.values()].map(({ id, status, startedAt }) => ({
+              id,
+              status,
+              startedAt,
+            })),
           };
           sources.clear();
           for (const path of value.sources) sources.add(path);
@@ -201,7 +205,9 @@ export async function startUi(options: UiOptions) {
         'result-limit',
         'Result exceeds 32 MiB. Narrow the selected repository; this is not a complete result.',
       );
-    response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+    response.writeHead(status, {
+      'Content-Type': 'application/json; charset=utf-8',
+    });
     response.end(body);
   }
   async function body(request: IncomingMessage, allowed: string[]) {
@@ -260,10 +266,17 @@ export async function startUi(options: UiOptions) {
         '/': ['index.html', 'text/html'],
         '/app.js': ['app.js', 'text/javascript'],
         '/style.css': ['style.css', 'text/css'],
+        '/fonts/barlow-400.woff2': ['fonts/barlow-400.woff2', 'font/woff2'],
+        '/fonts/barlow-600.woff2': ['fonts/barlow-600.woff2', 'font/woff2'],
+        '/fonts/barlow-condensed-600.woff2': ['fonts/barlow-condensed-600.woff2', 'font/woff2'],
+        '/fonts/plex-mono-400.woff2': ['fonts/plex-mono-400.woff2', 'font/woff2'],
+        '/fonts/source-serif-4.woff2': ['fonts/source-serif-4.woff2', 'font/woff2'],
       } as Record<string, string[]>
     )[url.pathname];
     if (staticFile && request.method === 'GET' && !url.search) {
-      response.writeHead(200, { 'Content-Type': `${staticFile[1]}; charset=utf-8` });
+      response.writeHead(200, {
+        'Content-Type': `${staticFile[1]}; charset=utf-8`,
+      });
       response.end(readFileSync(new URL(staticFile[0], ASSETS)));
       return;
     }
@@ -334,7 +347,11 @@ export async function startUi(options: UiOptions) {
       for (const [key, plan] of plans) if (plan.expires < Date.now()) plans.delete(key);
       if (plans.size >= 20) plans.delete(plans.keys().next().value!);
       plans.set(id, { value, expires: Date.now() + 5 * 60_000 });
-      return json(response, { ...value, id, expiresAt: new Date(Date.now() + 5 * 60_000).toISOString() });
+      return json(response, {
+        ...value,
+        id,
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      });
     }
     if (url.pathname === '/api/jobs') {
       const args = await body(request, ['planId']);
@@ -425,7 +442,12 @@ export async function startUi(options: UiOptions) {
       try {
         json(
           response,
-          { error: { code: error instanceof HttpError ? error.code : 'internal-error', message: errorText(error) } },
+          {
+            error: {
+              code: error instanceof HttpError ? error.code : 'internal-error',
+              message: errorText(error),
+            },
+          },
           error instanceof HttpError ? error.status : 500,
         );
       } catch {
@@ -470,7 +492,11 @@ export async function openBrowser(url: string): Promise<void> {
   const command = process.platform === 'win32' ? 'rundll32.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open';
   const args = process.platform === 'win32' ? ['url.dll,FileProtocolHandler', url] : [url];
   await new Promise<void>((done, reject) => {
-    const child = spawn(command, args, { detached: true, stdio: 'ignore', windowsHide: true });
+    const child = spawn(command, args, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
     child.once('error', reject);
     child.once('exit', (code) => (code === 0 ? done() : reject(new Error(`Browser opener exited ${code}.`))));
     child.unref();

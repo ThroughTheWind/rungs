@@ -4,6 +4,8 @@ import { once } from 'node:events';
 import assert from './assert.js';
 import { stopWorker } from '../src/ui/server.ts';
 import { request } from './ui-helpers.js';
+import { inspectUiFonts } from './ui-assets.js';
+import { existsSync } from 'node:fs';
 
 /** Exercise the installed CLI entry, worker paths and assets with the consumer's offline environment. */
 export async function inspectPackedUi(packageRoot, root, env) {
@@ -57,6 +59,12 @@ export async function inspectPackedUi(packageRoot, root, env) {
       assert.doesNotMatch(text, /(?:src|href)=['"]https?:|@import|url\(['"]?https?:/i, 'No remote asset is loaded.');
     }
     const plan = (await request(ui, '/api/check-plan', {})).value;
+    await inspectUiFonts(ui.origin);
+    for (const family of ['Barlow', 'Barlow-Semi-Condensed', 'IBM-Plex-Mono', 'Source-Serif-4'])
+      assert.ok(
+        existsSync(join(packageRoot, 'dist/ui-assets/fonts', `OFL-${family}.txt`)),
+        `${family} license ships with the consumer.`,
+      );
     assert.equal(plan.allowed, false);
     assert.ok(plan.gates.length > 0);
     assert.equal((await request(ui, '/api/export')).value.snapshot.generation, snapshot.generation);

@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, cpSync } from "node:fs";
 
 // The published CLI. Dependencies stay external: the package declares them and
 // npm installs them beside it.
@@ -33,23 +33,28 @@ await build({
 // Optional foreground interface: separate lazy server and fresh-process worker.
 // Entries remain directly under dist so the shared module/version roots still resolve.
 await build({
-  entryPoints: { 'ui-server': 'src/ui/server.ts', 'ui-worker': 'src/ui/worker.ts' },
+  entryPoints: {
+    "ui-server": "src/ui/server.ts",
+    "ui-worker": "src/ui/worker.ts",
+  },
   bundle: true,
-  packages: 'external',
-  platform: 'node',
-  format: 'esm',
-  target: 'node22',
-  outdir: 'dist',
+  packages: "external",
+  platform: "node",
+  format: "esm",
+  target: "node22",
+  outdir: "dist",
 });
-mkdirSync('dist/ui-assets', { recursive: true });
-copyFileSync('src/ui/assets/index.html', 'dist/ui-assets/index.html');
+mkdirSync("dist/ui-assets", { recursive: true });
+copyFileSync("src/ui/assets/index.html", "dist/ui-assets/index.html");
+cpSync("src/ui/assets/fonts", "dist/ui-assets/fonts", { recursive: true });
 // Compiling the browser assets also makes a syntax error a build failure, not a blank consumer page.
 await build({
-  entryPoints: ['src/ui/assets/app.js', 'src/ui/assets/style.css'],
+  entryPoints: ["src/ui/assets/app.js", "src/ui/assets/style.css"],
   bundle: true,
-  platform: 'browser',
-  format: 'esm',
-  target: 'es2022',
-  outdir: 'dist/ui-assets',
+  platform: "browser",
+  external: ["/fonts/*"],
+  format: "esm",
+  target: "es2022",
+  outdir: "dist/ui-assets",
   minify: true,
 });

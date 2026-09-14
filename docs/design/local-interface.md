@@ -60,6 +60,11 @@ raw legacy rows and parse problems visible alongside the existing budget report.
 structured findings independently; a current source generation does not turn a historical pass into
 validation of all repository inputs.
 
+Diagnostic groups expose the producing manifest's `surface` (`runner` or `explain`) for presentation.
+The browser labels explain-only groups as observations without inferring their meaning from an id
+or message. This metadata also works when the repository has no registered declaration for that
+detector; engine findings and execution remain unchanged.
+
 ## Freshness and containment
 
 Each read runs in a fresh worker context, avoiding stale parameter caches. A generation fingerprints
@@ -139,12 +144,27 @@ dialog on narrow screens. Work links and source evidence occupy the prominent su
 with repeated score cards would make the same lookup require another navigation step, so it is not
 the default. Gate execution is adjacent to its resolved plan and results.
 
-Tokens: paper `#f5f7fa`, white `#ffffff`, ink `#22334b`, slate `#607086`, blue `#315cbd`, and teal
-`#177765`. Status accents have text labels and are never the sole information. System humanist sans
-(`Segoe UI`, `Trebuchet MS`, sans-serif) handles navigation/prose; the system monospace stack handles
-only code, ids and paths. Sizes follow 12/14/16/20/28px with a 4px spacing base. Source text stays
-within a readable measure; tables can use available width. Local assets, no fonts/CDNs and no
-decorative motion. The distinctive cue is a small rung mark aligned with the active navigation row.
+The operator-supplied Rungs Design System workbench kit is adopted by
+[WI-103](../backlog/items/WI-103-local-interface-design-system.md), accepted 2026-09-14. Paper
+`#F6F4ED`, sheet `#FDFCF6`, hatch `#EFE9DA`, line `#D9D3C3`, ink `#24211A`, muted `#6F695B`,
+stamp `#2F5570` and redline `#C2401F` replace the initial palette. Blueprint is an explicit dark
+theme. Pass remains ink; stamp marks action/evidence and redline marks problems, always with text.
+Controls are square, dividers thin, shadows hard and typography follows a 4px spacing rhythm.
+The weighted five-bar Rungs mark identifies the app. Barlow handles interface text, Barlow Semi
+Condensed drafting labels, IBM Plex Mono code/identifiers, and Source Serif 4 authored Markdown.
+Fonts are licensed local subsets with system fallbacks; no remote assets or decorative motion.
+
+The header exposes repository identity, connection, capture time, mode, refresh and export. Theme,
+density and navigation shortcuts are presentation controls. Filters are retained per view in memory;
+work columns sort with accessible state, and grouped counts describe the complete filtered set.
+Archive preview belongs to Work; upgrade preview belongs to Installation. Gates opens on session
+runs, with declarations and the limited historical ledger separate. Diagnostics distinguishes
+explain-only observations from reported problems and errors without inventing a health score.
+
+At 1100px and above, evidence shares the workspace with the list. Below that it occupies a modal
+surface. A bounded breadcrumb stack preserves prior evidence and scroll, Back traverses it, and
+Close returns focus to the originating row/control. Source line targets are highlighted; authored
+Markdown has an outline. Shortcuts navigate or inspect, never run checks or apply changes.
 
 Initial test budgets (2026-09-13, to measure on the named test machine): packed compressed growth
 under 300 KiB, normal help cold-start median regression under 100ms, local-server listen under 3s,
