@@ -12,6 +12,7 @@ import { planArchive } from '../backlog.ts';
 import { INSTALL_JOURNAL } from '../add.ts';
 import { explain } from '../explain.ts';
 import { resolveEmittedPath } from '../emitted-path.ts';
+import { inspectSkills, ownershipIndex } from './agent.ts';
 import {
   commandHandoff,
   errorText,
@@ -467,6 +468,19 @@ export function inspectSnapshot(root: string) {
       sources.add(doc.path);
       for (const link of doc.links) if (link.path && link.exists) sources.add(link.path);
     }
+    const skills = inspectSkills(
+      root,
+      before.files,
+      params,
+      record.value?.harnesses,
+      ownershipIndex(modules, usableRecord && !issues.length),
+      mods,
+    );
+    for (const skill of skills.skills) {
+      if (skill.state !== 'absent') sources.add(skill.path);
+      for (const path of skill.supporting) sources.add(path);
+      for (const link of skill.links) if (link.path && link.exists) sources.add(link.path);
+    }
     for (const row of work.findings.value ?? [])
       for (const link of row.links) if (link.path && link.exists) sources.add(link.path);
     for (const path of [work.session, work.board, work.findings.source]) if (path) sources.add(path);
@@ -514,6 +528,7 @@ export function inspectSnapshot(root: string) {
       install: { record, pin, modules, journal, report, issues },
       work,
       gates: { registry, ledger, budget },
+      agent: { skills },
       sources: [...sources].sort(),
     };
     if (result.consistent || before.generation === after.generation) break;

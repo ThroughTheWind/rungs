@@ -267,3 +267,58 @@ test('foreign tracker evidence remains an explicit paradigm with reachable raw s
   assert.equal(snapshot.work.items.length, 0);
   assert.ok(snapshot.sources.includes('docs/milestones/index.md'));
 });
+
+test('skill inventory honours the configured directory, folded descriptions, malformed frontmatter and ownership', (t) => {
+  const f = fixture(t, {
+    '.ai/rungs.toml':
+      '[repo]\nharnesses=["claude","agents-md"]\n[modules.instructions]\nversion="1.4.0"\n[modules.skills]\nversion="1.1.0"\nparams={dir=".agents/skills"}\n[modules.findings]\nversion="1.2.0"\n[modules.findings.kept]\nfiles=[".claude/skills/record-finding/SKILL.md"]\n[modules.gates]\nversion="1.0.0"\n',
+    '.claude/skills/record-finding/SKILL.md':
+      '---\nname: record-finding\ndescription: >-\n  Record something noticed while doing other work.\n  Use when asked to "record a finding". Executing tracked work is /work-item.\n---\n\n# Record\n\nSee [the register](../../../docs/backlog/FINDINGS.md).\n',
+    '.claude/skills/record-finding/reference.md': 'Supporting notes.',
+    '.agents/skills/work-item/SKILL.md':
+      '---\nname: work-item\ndescription: |\n  Execute one item.\n  Use when asked to "work on WI-###"; recording an observation is /record-finding.\ndisable-model-invocation: true\n---\n\nBody.\n',
+    '.agents/skills/broken/SKILL.md': '---\nname: broken\nname: twice\ndescription: {nested: true}\n---\nRaw stays available.\n',
+    '.agents/skills/nofront/SKILL.md': 'No frontmatter at all.',
+    'docs/backlog/FINDINGS.md': '# Findings\n\n| Id | What |\n| --- | --- |\n| F-1 | x |\n',
+  });
+  const snapshot = inspectSnapshot(f.root);
+  const inventory = snapshot.agent.skills;
+  assert.equal(inventory.configuredDirectory, '.agents/skills');
+  assert.equal(inventory.emissionDirectory, '.claude/skills');
+  assert.equal(inventory.state, 'partial');
+  assert.match(inventory.issues[0].message, /differs from '\.claude\/skills'/);
+  assert.equal(inventory.ownershipComplete, true);
+  const byName = Object.fromEntries(inventory.skills.map((skill) => [skill.name, skill]));
+  assert.equal(byName['record-finding'].configured, false);
+  assert.equal(byName['record-finding'].ownership, 'kept');
+  assert.equal(byName['record-finding'].module, 'findings');
+  assert.equal(
+    byName['record-finding'].description,
+    'Record something noticed while doing other work. Use when asked to "record a finding". Executing tracked work is /work-item.',
+  );
+  assert.deepEqual(byName['record-finding'].neighbours, ['work-item']);
+  assert.deepEqual(byName['record-finding'].supporting, ['.claude/skills/record-finding/reference.md']);
+  assert.equal(byName['record-finding'].links[0].path, 'docs/backlog/FINDINGS.md');
+  assert.equal(byName['work-item'].configured, true);
+  assert.equal(byName['work-item'].ownership, 'local');
+  assert.equal(byName['work-item'].description, 'Execute one item.\nUse when asked to "work on WI-###"; recording an observation is /record-finding.\n');
+  assert.deepEqual(byName['work-item'].extensionFields, ['disable-model-invocation']);
+  assert.deepEqual(byName['work-item'].extensionOptIns, ['backlog']);
+  assert.deepEqual(byName['work-item'].neighbours, ['record-finding']);
+  assert.equal(byName.broken.state, 'unsupported');
+  assert.ok(byName.broken.issues.some((issue) => /Duplicate key 'name'/.test(issue)));
+  assert.ok(byName.broken.issues.some((issue) => /nested/.test(issue)));
+  assert.equal(byName.broken.body, 'Raw stays available.\n');
+  assert.equal(byName.nofront.state, 'unsupported');
+  assert.equal(byName.nofront.issues[0], 'No supported frontmatter block.');
+  assert.equal(byName['harden-rule'].state, 'absent', 'a managed skill the record expects and the tree lacks stays visible');
+  assert.equal(byName['harden-rule'].ownership, 'managed');
+  assert.equal(byName['harden-rule'].fileState, 'missing');
+  for (const path of ['.claude/skills/record-finding/SKILL.md', '.claude/skills/record-finding/reference.md', '.agents/skills/broken/SKILL.md'])
+    assert.ok(snapshot.sources.includes(path), `${path} is an inspection source`);
+  f.write('.ai/rungs.toml', '[modules.broken');
+  const unknown = inspectSnapshot(f.root).agent.skills;
+  assert.equal(unknown.ownershipComplete, false);
+  assert.ok(unknown.skills.every((skill) => skill.ownership === 'unknown'));
+  assert.equal(unknown.configuredDirectory, '.claude/skills');
+});

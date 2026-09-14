@@ -324,8 +324,14 @@ function flatArray(text: string): string[] {
   return values;
 }
 
-/** Deliberate frontmatter subset. Unsupported input remains a source record, never disappears. */
-export function frontmatter(text: string) {
+/**
+ * Deliberate frontmatter subset. Unsupported input remains a source record, never disappears.
+ *
+ * `blockScalars` additionally accepts YAML folded (`>`, `>-`) and literal (`|`, `|-`) scalars
+ * whose continuation lines are indented under the key \u2014 the shape Agent Skills descriptions
+ * use. Work-item records keep the strict grammar the contract advertises.
+ */
+export function frontmatter(text: string, options: { blockScalars?: boolean } = {}) {
   const fields: Record<string, string | string[]> = Object.create(null);
   const issues: string[] = [];
   const lines = text
@@ -352,6 +358,19 @@ export function frontmatter(text: string) {
       }
       last = match[1];
       if (Object.hasOwn(fields, last)) throw new Error(`Duplicate key '${last}'.`);
+      const block = options.blockScalars ? /^([>|])(-?)\s*(?:#.*)?$/.exec(match[2].trim()) : null;
+      if (block) {
+        const parts: string[] = [];
+        while (i + 1 < end && (/^\s+\S/.test(lines[i + 1]) || !lines[i + 1].trim())) parts.push(lines[++i]);
+        while (parts.length && !parts.at(-1)!.trim()) parts.pop();
+        const indent = Math.min(...parts.filter((p) => p.trim()).map((p) => p.length - p.trimStart().length));
+        const body = parts.map((p) => (p.trim() ? p.slice(indent) : ''));
+        fields[last] =
+          block[1] === '|'
+            ? body.join('\n') + (block[2] ? '' : '\n')
+            : body.join('\n').replace(/(?<!\n)\n(?!\n)/g, ' ').replace(/\n\n+/g, '\n') + (block[2] ? '' : '\n');
+        continue;
+      }
       fields[last] = match[2].trimStart().startsWith('[') ? flatArray(match[2]) : scalar(match[2]);
     } catch (error) {
       issues.push(`Line ${i + 1}: ${errorText(error)}`);

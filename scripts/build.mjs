@@ -48,11 +48,13 @@ mkdirSync("dist/ui-assets", { recursive: true });
 copyFileSync("src/ui/assets/index.html", "dist/ui-assets/index.html");
 cpSync("src/ui/assets/fonts", "dist/ui-assets/fonts", { recursive: true });
 // Compiling the browser assets also makes a syntax error a build failure, not a blank consumer page.
+// `prompts.js` stays a separate served module rather than being inlined twice: the app imports it
+// and the tests import the same file directly, so one copy is what the consumer runs.
 await build({
-  entryPoints: ["src/ui/assets/app.js", "src/ui/assets/style.css"],
+  entryPoints: ["src/ui/assets/app.js", "src/ui/assets/prompts.js", "src/ui/assets/style.css"],
   bundle: true,
   platform: "browser",
-  external: ["/fonts/*"],
+  external: ["/fonts/*", "./prompts.js"],
   format: "esm",
   target: "es2022",
   outdir: "dist/ui-assets",

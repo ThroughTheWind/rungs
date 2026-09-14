@@ -7,6 +7,12 @@
       "runtimeArgs": ["--prefix", "site", "run", "dev"],
       "port": 4321,
       "autoPort": true
+    },
+    {
+      "name": "rungs-ui",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/cli.ts", "ui", ".", "--no-open", "--port", "4317"],
+      "port": 4317
     }
   ]
 }

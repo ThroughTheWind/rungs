@@ -265,6 +265,7 @@ export async function startUi(options: UiOptions) {
       {
         '/': ['index.html', 'text/html'],
         '/app.js': ['app.js', 'text/javascript'],
+        '/prompts.js': ['prompts.js', 'text/javascript'],
         '/style.css': ['style.css', 'text/css'],
         '/fonts/barlow-400.woff2': ['fonts/barlow-400.woff2', 'font/woff2'],
         '/fonts/barlow-600.woff2': ['fonts/barlow-600.woff2', 'font/woff2'],

@@ -136,6 +136,52 @@ its package version. An ejected launcher or `.rungs/` installation uses read-onl
 retained-launcher handoff; `ui` is not added to `EJECTED_RETAINED`. Upgrade previews label gate/hook/
 record phases unpreviewed; a module-file no-op is not a whole-upgrade no-op.
 
+## Contextual prompts
+
+Added by [WI-104](../backlog/items/WI-104-contextual-prompt-handoffs.md), accepted 2026-09-14.
+Evidence views offer a consistent **Copy prompt** action that turns captured evidence into a
+handoff for the operator's own coding agent. The browser never runs an agent, calls a model,
+contacts a service or mutates a repository record; copying is a clipboard write and nothing else.
+
+Prompts are generated in the client from deterministic templates over the captured record, the
+snapshot identity and the operator's explicit options. One record and one option set always yield
+the same text. The complete prompt is shown in an editable text area before copying; changing an
+option regenerates the text unless the operator has edited it, in which case regeneration is an
+explicit action. Clipboard success and failure are both reported; when the asynchronous clipboard
+is unavailable or refused, the text is selected for manual copy and the notice says so.
+
+| Evidence | Task the prompt states |
+| --- | --- |
+| Work item | By recorded status: `proposed` → assess the proposal; `accepted` → plan the accepted work; `planned`, `in_progress` → continue implementation; `review`, `done` → review the completed work. Any other status has no default; the operator selects the task explicitly |
+| Gate result | Investigate the selected result using its declaration, findings, source references and run context |
+| Finding | Triage the observation, preserving its recorded register section, disposition and reason |
+| Installation difference | Investigate affected paths, ownership and recorded/bundle versions without assuming an upgrade or overwrite is appropriate |
+| Skill | Use the selected repository procedure with operator-supplied or explicitly selected work context ([WI-105](../backlog/items/WI-105-agent-setup-inspection.md) wires the view) |
+
+Every prompt has fixed, labelled parts in this order: the task; repository identity (name, canonical
+root, Git branch, head and dirty state, or Git unavailable); capture time, source generation, tool
+version and repository pin, with an explicit sentence when the snapshot was inconsistent, the
+observed files changed since capture, or a run's generation differs from the displayed snapshot;
+canonical sources to re-read, as repository-relative paths; a **captured evidence** section that is
+introduced as a copy taken at capture time and never as an instruction; and standing instructions
+that tell the receiving agent to re-read the listed sources and the repository's own instruction
+documents before acting. Errors, partial reads, truncation, unknown statuses, unresolved references
+and unsupported records are carried into the text in words.
+
+By default a prompt references canonical files. Item bodies, finding cells, gate findings, command
+output and skill bodies are explicit inclusions the operator toggles; each inclusion is bounded and
+states its own truncation. The snapshot as a whole, the ledger, the export, credentials, the launch
+address and the access token are never included, and the prompt module has no access to them.
+Proposed work is stated as not authorized for implementation; a copied prompt grants nothing.
+
+Repository skills are cited by discovered path and declared frontmatter. The prompt lists the
+skills present under the configured directory as files the agent may read, and, when the operator
+selects one, instructs the agent to follow that file. It never invents a slash command, never claims
+the receiving agent loads the directory, and never infers which skill applies from prose. The
+snapshot carries an `agent.skills` inventory for this: configured directory, resolved path, declared
+`name`/`description` and extension fields, read state, ownership (`managed`, `kept`, `local` or
+`unknown`) and the module that emits the file when one does.
+
 ## Design and budgets
 
 The interface is a repository workbench: a narrow navigation rail, repository identity at the top,

@@ -949,6 +949,59 @@ dialog::backdrop {
 .raw-source mark {
   padding-inline: 12px;
 }
+.prompt-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 12px 0;
+}
+.prompt-options label {
+  max-width: 100%;
+  min-width: 0;
+}
+.prompt-options select {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+label.check {
+  gap: 6px;
+  color: var(--ink);
+}
+label.check input {
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--stamp);
+}
+label.stacked {
+  display: grid;
+  gap: 4px;
+  margin: 12px 0;
+}
+textarea {
+  font: 12px/1.6 var(--font-mono);
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  padding: 8px 10px;
+  width: 100%;
+  max-width: 100%;
+  resize: vertical;
+}
+.prompt-text {
+  min-height: 320px;
+  white-space: pre;
+  overflow: auto;
+}
+.prompt-context {
+  font-family: var(--font-display);
+  font-size: 13px;
+}
 .job-region {
   margin: 16px;
   border: 1px solid var(--line);

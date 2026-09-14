@@ -363,3 +363,26 @@ test('continuous edits mark an in-flight snapshot inconsistent and invalidate pr
   assert.equal(current.consistent, true);
   assert.notEqual(current.generation, preview.generation);
 });
+
+test('the prompt module is a served inert asset and skill sources stay inside the allowed set', async (t) => {
+  const f = fixture(t, {
+    '.claude/skills/one/SKILL.md': '---\nname: one\ndescription: A procedure. Use when asked.\n---\nSee [notes](notes.md).\n',
+    '.claude/skills/one/notes.md': 'Supporting notes.',
+    '.claude/settings.json': '{"hooks":{}}',
+    '.claude/private.md': 'Not referenced by any skill.',
+  });
+  const ui = await serving(t, f);
+  const asset = await fetch(`${ui.origin}/prompts.js`);
+  assert.equal(asset.status, 200);
+  assert.match(asset.headers.get('content-type'), /^text\/javascript/);
+  assert.match(asset.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.equal(asset.headers.get('cache-control'), 'no-store');
+  const script = await asset.text();
+  assert.doesNotMatch(script, /fetch\(|sessionStorage|localStorage|\.innerHTML/, 'the prompt module reaches no network, storage or HTML sink');
+  assert.equal((await fetch(`${ui.origin}/prompts.js?x=1`)).status, 401, 'query strings leave the static path');
+  const snapshot = (await request(ui, '/api/snapshot')).value;
+  assert.equal(snapshot.agent.skills.skills[0].path, '.claude/skills/one/SKILL.md');
+  assert.equal((await request(ui, '/api/source?path=.claude%2Fskills%2Fone%2FSKILL.md')).status, 200);
+  assert.equal((await request(ui, '/api/source?path=.claude%2Fskills%2Fone%2Fnotes.md')).status, 200);
+  assert.equal((await request(ui, '/api/source?path=.claude%2Fprivate.md')).status, 403);
+});
