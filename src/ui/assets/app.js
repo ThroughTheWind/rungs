@@ -1,3 +1,5 @@
+import { buildPrompt, defaultTask, WORK_TASKS } from './prompts.js';
+
 const $ = (id) => document.getElementById(id);
 const state = {
   data: null,
@@ -141,11 +143,38 @@ async function action(work) {
     notice(error.message);
   }
 }
-function copy(value) {
-  void action(async () => {
+/**
+ * Write text to the clipboard and say what actually happened. The asynchronous API can be absent
+ * or refused (permissions, insecure context, a hidden document); the fallback selects the text in
+ * the given field so the operator can copy it by hand, and the report never claims success it
+ * did not observe.
+ */
+async function copyText(value, field) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('the clipboard API is unavailable in this browser context');
     await navigator.clipboard.writeText(value);
-    notice('Copied.');
-  });
+    return { ok: true, message: 'Copied to the clipboard.' };
+  } catch (error) {
+    if (field) {
+      field.focus();
+      field.select();
+      let selected = false;
+      try {
+        selected = document.execCommand?.('copy') === true;
+      } catch {
+        /* the legacy path is optional */
+      }
+      if (selected) return { ok: true, message: 'Copied using the selection fallback.' };
+      return {
+        ok: false,
+        message: `Not copied: ${String(error.message).replace(/\.$/, '')}. The text is selected; press Ctrl+C or Cmd+C to copy it manually.`,
+      };
+    }
+    return { ok: false, message: `Not copied: ${String(error.message).replace(/\.$/, '')}.` };
+  }
+}
+function copy(value) {
+  void copyText(value).then((result) => notice(result.message));
 }
 function sourceButton(path, label = path, line) {
   return btn(
@@ -611,6 +640,155 @@ async function openSource(path, line) {
       raw.scrollTop = Math.max(0, target.offsetTop - raw.offsetTop - 50);
     });
 }
+// Prompt handoffs. The context is assembled from the displayed snapshot only; the prompt module
+// never sees the token, the raw snapshot, the ledger or the export.
+function promptContext(extra = {}) {
+  const data = state.data;
+  return {
+    name: data.name,
+    root: data.root,
+    git: data.git,
+    capturedAt: data.capturedAt,
+    generation: data.generation,
+    toolVersion: data.toolVersion,
+    pin: data.install.pin,
+    consistent: data.consistent,
+    observedGeneration,
+    board: data.work.board,
+    backlogReadme: data.work.backlogRoot && data.sources.includes(`${data.work.backlogRoot}/README.md`) ? `${data.work.backlogRoot}/README.md` : null,
+    skills: data.agent?.skills,
+    instructions: data.agent?.instructions?.present,
+    ...extra,
+  };
+}
+function checkbox(label, checked, change) {
+  const input = el('input', { type: 'checkbox', onchange: (event) => change(event.target.checked) });
+  input.checked = checked;
+  return el('label', { class: 'check' }, input, label);
+}
+function promptButton(kind, record, extra) {
+  return btn('Copy prompt', () => openPrompt(kind, record, extra), 'quiet', {
+    title: 'Preview an editable prompt for your coding agent; nothing runs',
+  });
+}
+function openPrompt(kind, record, extra = {}) {
+  const options = { context: '', skill: '' };
+  if (kind === 'work') options.task = defaultTask(record.status);
+  const status = el('p', { class: 'muted subtle', role: 'status' });
+  const area = el('textarea', {
+    class: 'prompt-text',
+    id: 'prompt-text',
+    'aria-label': 'Prompt text; edit before copying',
+    spellcheck: 'false',
+    rows: '22',
+  });
+  let dirty = false;
+  area.oninput = () => {
+    dirty = true;
+    regenerate.disabled = false;
+    status.textContent = 'Edited by hand. Changing an option no longer replaces the text; use Regenerate to rebuild it.';
+  };
+  const regenerate = btn('Regenerate from options', () => generate(true), '', { disabled: true });
+  function generate(force = false) {
+    if (dirty && !force) {
+      status.textContent = 'Option changed; the edited text was kept. Use Regenerate to rebuild it.';
+      return;
+    }
+    try {
+      area.value = buildPrompt(kind, record, promptContext(extra), options);
+      dirty = false;
+      regenerate.disabled = true;
+      status.textContent = `${area.value.length.toLocaleString()} characters. Review and edit before copying; copying runs nothing.`;
+    } catch (error) {
+      area.value = '';
+      status.textContent = error.message;
+    }
+  }
+  const controls = [];
+  if (kind === 'work') {
+    const chooser = el(
+      'select',
+      { id: 'prompt-task', 'aria-label': 'Task' },
+      el('option', { value: '', text: options.task ? 'Select a task' : 'Select a task (status has no agreed task)' }),
+      Object.entries(WORK_TASKS).map(([key, spec]) => el('option', { value: key, text: spec.title })),
+    );
+    chooser.value = options.task ?? '';
+    chooser.onchange = () => {
+      options.task = chooser.value || null;
+      generate();
+    };
+    controls.push(el('label', {}, 'Task', chooser));
+    controls.push(checkbox('Include body excerpt', false, (value) => ((options.includeBody = value), generate())));
+  }
+  if (kind === 'gate') {
+    controls.push(checkbox('Include findings (first 50)', false, (value) => ((options.includeFindings = value), generate())));
+    if (extra.job?.output) controls.push(checkbox('Include command output tail', false, (value) => ((options.includeOutput = value), generate())));
+  }
+  if (kind === 'finding') controls.push(checkbox('Include complete row cells', false, (value) => ((options.includeCells = value), generate())));
+  if (kind === 'module') controls.push(checkbox('Include complete detection evidence', false, (value) => ((options.includeDetection = value), generate())));
+  if (kind === 'skill') {
+    controls.push(checkbox('Include skill body excerpt', false, (value) => ((options.includeBody = value), generate())));
+    const items = (state.data.work.items || []).filter((doc) => !doc.archived);
+    const work = el(
+      'select',
+      { id: 'prompt-work', 'aria-label': 'Work context' },
+      el('option', { value: '', text: 'No work item selected' }),
+      items.map((doc) => el('option', { value: doc.path, text: `${doc.id || doc.path} · ${doc.title}`.slice(0, 120) })),
+    );
+    work.onchange = () => {
+      options.work = items.find((doc) => doc.path === work.value) || null;
+      generate();
+    };
+    controls.push(el('label', {}, 'Work context', work));
+  }
+  const skills = (state.data.agent?.skills?.skills || []).filter((skill) => skill.state !== 'absent');
+  if (kind !== 'skill' && skills.length) {
+    const chooser = el(
+      'select',
+      { id: 'prompt-skill', 'aria-label': 'Procedure' },
+      el('option', { value: '', text: 'No procedure selected' }),
+      skills.map((skill) => el('option', { value: skill.path, text: `${skill.name} · ${skill.path}` })),
+    );
+    chooser.onchange = () => {
+      options.skill = chooser.value;
+      generate();
+    };
+    controls.push(el('label', {}, 'Procedure', chooser));
+  }
+  const contextField = el('textarea', {
+    id: 'prompt-context',
+    class: 'prompt-context',
+    rows: '3',
+    'aria-label': 'Operator context added to the prompt',
+    placeholder: 'Optional: what you want done, in your words. Added under “Operator context”.',
+  });
+  contextField.oninput = () => {
+    options.context = contextField.value;
+    generate();
+  };
+  const copyButton = btn(
+    'Copy prompt',
+    () => {
+      void copyText(area.value, area).then((result) => {
+        status.textContent = result.message;
+        notice(result.message);
+      });
+    },
+    'primary',
+  );
+  showDetail(`Prompt · ${record.id || record.name || record.gate?.id || 'evidence'}`, [
+    el('p', {
+      class: 'muted',
+      text: 'Generated locally from the captured evidence and the options below. Nothing is sent anywhere, no agent runs and no repository record changes when you copy.',
+    }),
+    el('div', { class: 'prompt-options' }, controls),
+    el('label', { class: 'stacked' }, 'Operator context', contextField),
+    area,
+    el('div', { class: 'inline-controls' }, copyButton, regenerate),
+    status,
+  ]);
+  generate();
+}
 function openWork(doc) {
   const started = performance.now();
   const refs = doc.references.map((ref) =>
@@ -637,7 +815,14 @@ function openWork(doc) {
         generation: state.data.generation,
         changed: !state.data.consistent,
       }),
-      el('div', { class: 'tag-row' }, badge(doc.status), badge(doc.type), doc.archived ? badge('archived') : null),
+      el(
+        'div',
+        { class: 'tag-row' },
+        badge(doc.status),
+        badge(doc.type),
+        doc.archived ? badge('archived') : null,
+        promptButton('work', doc),
+      ),
       el('h2', { class: 'detail-title', text: doc.title }),
       sourceRow(doc.path),
       issuesBox(doc.issues),
@@ -667,7 +852,7 @@ function openFinding(row) {
       generation: state.data.generation,
       changed: !state.data.consistent,
     }),
-    badge(row.section),
+    el('div', { class: 'tag-row' }, badge(row.section), promptButton('finding', row)),
     sourceRow(row.path, row.line),
     ...Object.entries(row.cells).map(([key, value]) =>
       el('section', { class: 'section-block' }, el('h3', { text: key }), markdown(value, row.links)),
@@ -1019,7 +1204,7 @@ function openModule(mod) {
       generation: state.data.generation,
       changed: !state.data.consistent,
     }),
-    badge(detection.state),
+    el('div', { class: 'tag-row' }, badge(detection.state), mod.installed || detection.error ? promptButton('module', mod) : null),
     el('h2', { class: 'detail-title', text: mod.summary || mod.name }),
     grid([
       ['Bundle version', mod.version],
@@ -1354,6 +1539,17 @@ function openGate(gate, run) {
       { class: 'tag-row' },
       badge(gate.executionSurface || 'runner'),
       badge(run?.status || gate.implementation || 'not run'),
+      promptButton(
+        'gate',
+        { gate, run },
+        run && state.job
+          ? {
+              job: state.job,
+              runGeneration: state.job.result?.generation || state.job.plan?.generation,
+              runChanged: !!state.job.result?.changed,
+            }
+          : {},
+      ),
     ),
     el('h2', { class: 'detail-title', text: gate.id }),
     el('p', { text: gate.why || 'No rationale recorded.' }),
