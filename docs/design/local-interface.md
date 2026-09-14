@@ -145,7 +145,7 @@ with repeated score cards would make the same lookup require another navigation 
 the default. Gate execution is adjacent to its resolved plan and results.
 
 The operator-supplied Rungs Design System workbench kit is adopted by
-[WI-103](../backlog/items/WI-103-local-interface-design-system.md), accepted 2026-09-14. Paper
+[WI-103](../backlog/archive/WI-103-local-interface-design-system.md), accepted 2026-09-14. Paper
 `#F6F4ED`, sheet `#FDFCF6`, hatch `#EFE9DA`, line `#D9D3C3`, ink `#24211A`, muted `#6F695B`,
 stamp `#2F5570` and redline `#C2401F` replace the initial palette. Blueprint is an explicit dark
 theme. Pass remains ink; stamp marks action/evidence and redline marks problems, always with text.

@@ -1,6 +1,6 @@
 # Workbench design integration — 2026-09-14
 
-Evidence for [WI-103](../backlog/items/WI-103-local-interface-design-system.md), implementing the
+Evidence for [WI-103](../backlog/archive/WI-103-local-interface-design-system.md), implementing the
 operator-supplied Rungs Design System under the [local interface contract](local-interface.md).
 
 ## Source and scope
@@ -41,6 +41,8 @@ cannot infer this from a foreign repository's registry. Raw values and shared en
   font licenses, compatible pin, read-only refusal and export. Listen remains within its 3s assertion.
 - `node src/cli.ts check`: 32 passed, zero failed, unimplemented or errored. The first gate run
   correctly requested the missing changelog fragment; the fragment was added before the final run.
+- After the canonical archive move, the documentation site built and checked successfully:
+  188 routes, 2,865 internal links, zero broken links, and zero errors/warnings/hints in 51 source files.
 - Manual browser inspection used the actual repository and the reproducible
   `scripts/ui-walkthrough.mjs` fixture: 1,000 work items and 5,000 register rows. Group totals were
   667 proposed and 333 accepted with 100 rendered rows (50 each). Filtering to item 1000 committed
