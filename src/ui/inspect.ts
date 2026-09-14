@@ -12,7 +12,7 @@ import { planArchive } from '../backlog.ts';
 import { INSTALL_JOURNAL } from '../add.ts';
 import { explain } from '../explain.ts';
 import { resolveEmittedPath } from '../emitted-path.ts';
-import { inspectSkills, ownershipIndex } from './agent.ts';
+import { inspectHooks, inspectInstructions, inspectRules, inspectSkills, ownershipIndex } from './agent.ts';
 import {
   commandHandoff,
   errorText,
@@ -468,18 +468,27 @@ export function inspectSnapshot(root: string) {
       sources.add(doc.path);
       for (const link of doc.links) if (link.path && link.exists) sources.add(link.path);
     }
-    const skills = inspectSkills(
-      root,
-      before.files,
-      params,
-      record.value?.harnesses,
-      ownershipIndex(modules, usableRecord && !issues.length),
-      mods,
-    );
+    const ownership = ownershipIndex(modules, usableRecord && !issues.length);
+    const skills = inspectSkills(root, before.files, params, record.value?.harnesses, ownership, mods);
     for (const skill of skills.skills) {
       if (skill.state !== 'absent') sources.add(skill.path);
       for (const path of skill.supporting) sources.add(path);
       for (const link of skill.links) if (link.path && link.exists) sources.add(link.path);
+    }
+    const instructions = inspectInstructions(root, before.files, ownership);
+    for (const doc of instructions.documents) {
+      if (doc.state !== 'absent') sources.add(doc.path);
+      for (const link of doc.links) if (link.path && link.exists) sources.add(link.path);
+    }
+    const rules = inspectRules(root, before.files, record.value?.harnesses, ownership);
+    for (const rule of rules.rules) {
+      sources.add(rule.path);
+      for (const rendering of rule.renderings) if (rendering.target && rendering.state !== 'absent') sources.add(rendering.target);
+    }
+    const hooks = inspectHooks(root, before.files, record.value?.harnesses, registry);
+    for (const file of hooks.settings) {
+      if (file.state !== 'absent') sources.add(file.path);
+      for (const entry of file.entries) for (const path of entry.files) sources.add(path);
     }
     for (const row of work.findings.value ?? [])
       for (const link of row.links) if (link.path && link.exists) sources.add(link.path);
@@ -528,7 +537,7 @@ export function inspectSnapshot(root: string) {
       install: { record, pin, modules, journal, report, issues },
       work,
       gates: { registry, ledger, budget },
-      agent: { skills },
+      agent: { skills, instructions, rules, hooks },
       sources: [...sources].sort(),
     };
     if (result.consistent || before.generation === after.generation) break;

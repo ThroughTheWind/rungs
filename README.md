@@ -284,7 +284,7 @@ nobody paid for does not ship.
 | [`docs/design/`](docs/design/README.md) | Product brief, module catalogue, verification |
 | [`docs/decisions/`](docs/decisions/README.md) | ADRs |
 | [`modules/`](modules/README.md) | The fifteen modules |
-| [`src/`](src/) | The CLI, ~15,300 lines (recursive TypeScript, browser JS/CSS/HTML, 2026-09-14; held within 10% by `docs-version-claims`) |
+| [`src/`](src/) | The CLI, ~16,700 lines (recursive TypeScript, browser JS/CSS/HTML, 2026-09-14; held within 10% by `docs-version-claims`) |
 
 ## Licence
 

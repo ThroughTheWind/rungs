@@ -182,6 +182,41 @@ snapshot carries an `agent.skills` inventory for this: configured directory, res
 `name`/`description` and extension fields, read state, ownership (`managed`, `kept`, `local` or
 `unknown`) and the module that emits the file when one does.
 
+## Agent setup
+
+Added by [WI-105](../backlog/items/WI-105-agent-setup-inspection.md), accepted 2026-09-14. A
+fifth view, **Agent setup**, inspects the repository-local material a coding agent reads: skills,
+entry instruction documents, path-scoped rules with their rendered copies, and lifecycle hooks. It
+is inert inspection over existing installation, detection, manifest, registry and rendering data.
+Everything it shows is **present in this repository**; nothing it shows means loaded or available
+in the operator's running agent, and the view says so on every tab.
+
+The snapshot's `agent` section carries four inventories, each with a read state, a scope sentence
+and issues:
+
+| Inventory | Facts shown | Source of each fact |
+| --- | --- | --- |
+| Skills | Name, path, configured versus other standard directory, declared `name`/`description`, extension fields with the bundled module that opts into them, ownership and file state, links, supporting files, and peer names literally present in the description | `SKILL.md` frontmatter, `detection.ours`, module manifests; neighbours use the same literal test as the `skills-names-neighbours` gate |
+| Instructions | Each entry document present or absent (`AGENTS.md`, `CLAUDE.md`, `.github/copilot-instructions.md`), its line count, the managed blocks it contains and whether `CLAUDE.md` carries the `@AGENTS.md` include line; ownership from the record | The files themselves and the `rungs:begin`/`rungs:end` markers; the include line is the bridge the `instructions` module emits |
+| Rules | Each `.ai/rules/**/*.md` source with its declared description, paths and enforcement; per recorded harness the rendered destination, whether it exists and whether its content matches a fresh render, or the recorded degradation; files without a supported frontmatter block are listed as unsupported | The shared rule reader and renderer that `rungs render` uses; the render report remains reachable |
+| Hooks | Declared hook gates from the registry with trigger, matcher, engine, table, module and derived command; per harness the emission state; every `hooks` entry in `.claude/settings.json` and `.claude/settings.local.json` with its event, matcher, command, ownership (`managed` when the command is a declared gate's launcher command, otherwise `local`) and any repository files the command names | The registry, the shared hook renderer and the settings files; a malformed settings file is an explicit error with its source retained |
+
+Ownership uses one vocabulary across the view: `managed` (an installed module emits the file and
+the record covers it), `kept` (the file pre-existed the install and was never written by rungs),
+`local` (nothing in the record explains it) and `unknown` (the record or its parameters could not
+be interpreted). Configured paths win: the recorded skills directory, backlog root and harness set
+decide what is scanned, and detection proposals are never adopted. Precedence between instruction
+documents, whether a rule is enforced, which hook a harness actually runs, and any relationship
+between procedures are not inferred from prose; only literal declarations are shown, labelled as
+declarations. A rendering that matches a fresh render is `current`; one that differs is `stale`;
+one the harness cannot express is `degraded` with the renderer's own reason.
+
+Source navigation, evidence breadcrumbs, Back and Close behave as elsewhere. Skill, rule, hook
+and instruction sources join the allowed source set only through these inventories; nothing
+outside them becomes readable. A skill's evidence offers the skill prompt kind from §Contextual
+prompts. Installing, editing or removing skills, rules, hooks or settings, listing skills outside
+the repository, and running or dispatching an agent are outside the interface.
+
 ## Design and budgets
 
 The interface is a repository workbench: a narrow navigation rail, repository identity at the top,
