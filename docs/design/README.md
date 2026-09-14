@@ -4,6 +4,8 @@ What the CLI is, and how it is specified.
 
 | Document | Status |
 | --- | --- |
+| [`local-app-claude-design-prompt.md`](local-app-claude-design-prompt.md) | **Prepared 2026-09-14 under [WI-102](../backlog/items/WI-102-local-interface-design-brief.md).** Self-contained Claude design brief: operator flows, synthetic data, states, visual direction, constraints and handoff deliverables; design proposals, not implementation authority |
+| [`local-app-design-review-2026-09-14.md`](local-app-design-review-2026-09-14.md) | **Reviewed 2026-09-14 under [WI-102](../backlog/items/WI-102-local-interface-design-brief.md).** Freshness-verified rendered/source critique and prioritised operator improvements; distinguishes existing-data presentation from new contracts |
 | [`local-interface-verification-2026-09-13.md`](local-interface-verification-2026-09-13.md) | **WI-100 verification.** Automated contracts, platform/consumer evidence, cost measurements and operator task walkthrough; no independent adoption claim |
 | [`local-interface.md`](local-interface.md) | **Implemented 2026-09-13 in [WI-100](../backlog/archive/WI-100-local-operator-interface.md).** Foreground interface command, snapshot/read states, process and HTTP boundary, design and measured-cost budgets; verified before merge |
 | [`local-operator-interface-2026-09-13.md`](local-operator-interface-2026-09-13.md) | **Proposed 2026-09-13 for [WI-100](../backlog/archive/WI-100-local-operator-interface.md).** Freshness-verified 0.5.0 assessment, local interface scope, shared state and execution boundaries; [WI-101](../backlog/items/WI-101-operator-workflow-extensions.md) separately evaluates operator workflow extensions and register admission |
