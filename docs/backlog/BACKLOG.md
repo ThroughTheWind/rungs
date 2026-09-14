@@ -3,7 +3,7 @@
 The board. One row per live work item, grouped by status. Items live in
 [`items/`](items/); finished work moves to [`archive/`](archive/).
 
-<!-- NEXT-ID: WI-102 -->
+<!-- NEXT-ID: WI-103 -->
 <!-- Claim from this marker and bump it on your own branch. `rungs check` refuses a duplicate. -->
 
 ## In progress
@@ -16,7 +16,7 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| — | | | |
+| [WI-102](items/WI-102-local-interface-design-brief.md) | Prepare the local app design prompt and improvement review | docs | `docs/WI-102-local-interface-design-brief` |
 
 ## Planned
 
