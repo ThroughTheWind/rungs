@@ -1,7 +1,7 @@
 # Contextual prompts and Agent setup — 2026-09-14
 
 Evidence for [WI-104](../backlog/archive/WI-104-contextual-prompt-handoffs.md) and
-[WI-105](../backlog/items/WI-105-agent-setup-inspection.md), the two increments added to the local
+[WI-105](../backlog/archive/WI-105-agent-setup-inspection.md), the two increments added to the local
 interface after the workbench design landed, under the [local interface contract](local-interface.md)
 §Contextual prompts and §Agent setup.
 

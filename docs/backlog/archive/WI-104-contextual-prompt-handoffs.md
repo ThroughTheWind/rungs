@@ -18,7 +18,7 @@ gate, an open finding or a proposed item still retypes the context into their co
 A "Copy prompt" action on each evidence view turns the captured evidence into a deterministic,
 editable handoff for whatever agent the operator already runs, without making the browser an agent
 or a workflow authority. The operator requested this on 2026-09-14 as the first of two interface
-increments; the second is [WI-105](../items/WI-105-agent-setup-inspection.md).
+increments; the second is [WI-105](WI-105-agent-setup-inspection.md).
 
 ## Decision
 
@@ -34,7 +34,7 @@ local inspector: copying a prompt executes nothing and mutates no repository rec
 ### Requirements
 
 1. A consistent "Copy prompt" action on work items, gate results, findings and installation
-   differences, and a prompt kind for skills that [WI-105](../items/WI-105-agent-setup-inspection.md)
+   differences, and a prompt kind for skills that [WI-105](WI-105-agent-setup-inspection.md)
    wires into its view. Work-item tasks follow recorded state: proposed → assess, accepted → plan,
    planned/in_progress → continue implementation, review/done → review completed work. Any other
    status offers no default; the operator selects the task explicitly.

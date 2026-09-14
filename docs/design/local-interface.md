@@ -156,7 +156,7 @@ is unavailable or refused, the text is selected for manual copy and the notice s
 | Gate result | Investigate the selected result using its declaration, findings, source references and run context |
 | Finding | Triage the observation, preserving its recorded register section, disposition and reason |
 | Installation difference | Investigate affected paths, ownership and recorded/bundle versions without assuming an upgrade or overwrite is appropriate |
-| Skill | Use the selected repository procedure with operator-supplied or explicitly selected work context ([WI-105](../backlog/items/WI-105-agent-setup-inspection.md) wires the view) |
+| Skill | Use the selected repository procedure with operator-supplied or explicitly selected work context ([WI-105](../backlog/archive/WI-105-agent-setup-inspection.md) wires the view) |
 
 Every prompt has fixed, labelled parts in this order: the task; repository identity (name, canonical
 root, Git branch, head and dirty state, or Git unavailable); capture time, source generation, tool
@@ -184,7 +184,7 @@ snapshot carries an `agent.skills` inventory for this: configured directory, res
 
 ## Agent setup
 
-Added by [WI-105](../backlog/items/WI-105-agent-setup-inspection.md), accepted 2026-09-14. A
+Added by [WI-105](../backlog/archive/WI-105-agent-setup-inspection.md), accepted 2026-09-14. A
 fifth view, **Agent setup**, inspects the repository-local material a coding agent reads: skills,
 entry instruction documents, path-scoped rules with their rendered copies, and lifecycle hooks. It
 is inert inspection over existing installation, detection, manifest, registry and rendering data.

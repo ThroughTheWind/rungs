@@ -21,7 +21,7 @@ way to see what is present is to open each file. One coherent, inert inspection 
 existing installation, detection, manifest and rendering data lets the operator answer "what does
 my agent have in this repository" without inferring anything the files do not say. Requested by
 the operator on 2026-09-14 as the second of two interface increments; the first is
-[WI-104](../archive/WI-104-contextual-prompt-handoffs.md).
+[WI-104](WI-104-contextual-prompt-handoffs.md).
 
 ## Decision
 
