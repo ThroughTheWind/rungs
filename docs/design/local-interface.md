@@ -138,7 +138,7 @@ record phases unpreviewed; a module-file no-op is not a whole-upgrade no-op.
 
 ## Contextual prompts
 
-Added by [WI-104](../backlog/items/WI-104-contextual-prompt-handoffs.md), accepted 2026-09-14.
+Added by [WI-104](../backlog/archive/WI-104-contextual-prompt-handoffs.md), accepted 2026-09-14.
 Evidence views offer a consistent **Copy prompt** action that turns captured evidence into a
 handoff for the operator's own coding agent. The browser never runs an agent, calls a model,
 contacts a service or mutates a repository record; copying is a clipboard write and nothing else.
