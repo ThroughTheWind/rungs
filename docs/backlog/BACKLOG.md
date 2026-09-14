@@ -10,7 +10,7 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| — | | | |
+| [WI-105](items/WI-105-agent-setup-inspection.md) | Inspect repository agent setup — skills, instructions, scoped rules and hooks | feature | `feature/WI-105-agent-setup-inspection` |
 
 ## Review
 
@@ -29,7 +29,6 @@ The board. One row per live work item, grouped by status. Items live in
 | Id | Title | Type |
 | --- | --- | --- |
 | [WI-064](items/WI-064-arena-lab-dogfood-bootstrap.md) | Bootstrap Arena Lab as the first direct Rungs consumer | epic |
-| [WI-105](items/WI-105-agent-setup-inspection.md) | Inspect repository agent setup — skills, instructions, scoped rules and hooks | feature |
 
 ## Proposed
 

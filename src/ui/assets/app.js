@@ -21,6 +21,7 @@ const state = {
   moduleState: 'all',
   diagnosticKind: 'all',
   resultFilter: 'all',
+  agentKind: 'skills',
   groupPages: {},
   diagnostics: null,
   busy: false,
@@ -47,6 +48,7 @@ const viewKeys = [
   'moduleState',
   'diagnosticKind',
   'resultFilter',
+  'agentKind',
   'groupPages',
 ];
 const defaultView = Object.fromEntries(viewKeys.map((key) => [key, state[key]]));
@@ -2023,6 +2025,310 @@ function diagnosticsView() {
   return content;
 }
 
+// Agent setup: inert inspection of what this repository holds for a coding agent.
+const ownershipText = {
+  managed: 'rungs-managed',
+  kept: 'Kept (pre-existing at install)',
+  local: 'Locally discovered',
+  unknown: 'Ownership unknown',
+};
+function ownershipCell(record) {
+  return el(
+    'td',
+    {},
+    el('span', { text: ownershipText[record.ownership] || record.ownership }),
+    el(
+      'span',
+      { class: 'secondary' },
+      badge(record.ownership),
+      record.module ? ` ${record.module}` : null,
+      record.fileState ? badge(record.fileState) : null,
+    ),
+  );
+}
+const loadedNote = () =>
+  el('p', {
+    class: 'muted subtle',
+    text: 'Present in this repository. Whether your running agent loaded any of it is not observed here.',
+  });
+function inventoryIntro(inventory) {
+  return [issuesBox(inventory.issues), el('p', { class: 'muted subtle', text: inventory.scope })];
+}
+function openSkill(skill) {
+  showDetail(skill.name, [
+    evidenceAge({ generation: state.data.generation, changed: !state.data.consistent }),
+    el(
+      'div',
+      { class: 'tag-row' },
+      badge(skill.state),
+      badge(skill.ownership),
+      skill.configured ? null : badge('outside configured directory'),
+      skill.state !== 'absent' ? promptButton('skill', skill) : null,
+    ),
+    el('h2', { class: 'detail-title', text: skill.name }),
+    sourceRow(skill.path),
+    issuesBox(skill.issues),
+    grid([
+      ['Directory', `${skill.directory}${skill.configured ? ' (configured)' : ' (not the configured skills directory)'}`],
+      ['Ownership', `${ownershipText[skill.ownership] || skill.ownership}${skill.module ? ` · emitted by ${skill.module} · file ${skill.fileState}` : ''}`],
+      ['Declared name', skill.fields.name],
+      ['Extension fields', skill.extensionFields.length ? skill.extensionFields.map((key) => `${key}: ${text(skill.fields[key])}`).join(' · ') : 'None declared'],
+      ['Extension opt-in', skill.extensionOptIns?.length ? `Bundled module(s) opting in for a skill of this name: ${skill.extensionOptIns.join(', ')}` : 'No bundled module opts in for this name'],
+      ['Neighbours named', skill.neighbours.length ? skill.neighbours.join(', ') : 'None literally named in the description'],
+      ['Size', `${skill.bytes.toLocaleString()} bytes`],
+    ]),
+    el('section', { class: 'section-block' }, el('h3', { text: 'Declared description' }), el('p', { text: skill.description || 'None declared.' })),
+    skill.supporting.length
+      ? el(
+          'section',
+          { class: 'section-block' },
+          el('h3', { text: `Supporting files (${skill.supporting.length}${skill.supportingTruncated ? ', more not listed' : ''})` }),
+          el('ul', {}, skill.supporting.map((path) => el('li', {}, sourceButton(path)))),
+        )
+      : null,
+    skill.body ? markdown(skill.body, skill.links) : null,
+    el('details', {}, el('summary', { text: 'All declared fields' }), el('pre', { text: JSON.stringify(skill.fields, null, 2) })),
+  ]);
+}
+function openInstruction(doc) {
+  showDetail(doc.path, [
+    evidenceAge({ generation: state.data.generation, changed: !state.data.consistent }),
+    el('div', { class: 'tag-row' }, badge(doc.state), badge(doc.ownership)),
+    el('h2', { class: 'detail-title', text: doc.path }),
+    doc.state !== 'absent' ? sourceRow(doc.path) : el('p', { class: 'muted', text: 'Absent from the repository.' }),
+    issuesBox(doc.issues),
+    grid([
+      ['Ownership', `${ownershipText[doc.ownership] || doc.ownership}${doc.module ? ` · emitted by ${doc.module} · file ${doc.fileState}` : ''}`],
+      ['Lines', doc.state === 'absent' ? '—' : doc.lines.toLocaleString()],
+      ['Managed blocks', doc.blocks.length ? doc.blocks.join(', ') : 'None'],
+      ['Bridge', doc.includesAgents === null ? 'Not applicable' : doc.includesAgents ? '`@AGENTS.md` include line present' : 'No `@AGENTS.md` include line'],
+    ]),
+    el('p', { class: 'muted subtle', text: 'Which document a harness reads first is not inferred; each is shown as present or absent.' }),
+  ]);
+}
+function openRule(rule) {
+  showDetail(rule.file, [
+    evidenceAge({ generation: state.data.generation, changed: !state.data.consistent }),
+    el('div', { class: 'tag-row' }, badge(rule.state), badge(rule.ownership), badge(rule.enforcement || 'undeclared')),
+    el('h2', { class: 'detail-title', text: rule.file }),
+    sourceRow(rule.path),
+    issuesBox(rule.issues),
+    grid([
+      ['Description', rule.description || 'Not declared'],
+      ['Paths', rule.paths.length ? rule.paths.join(' · ') : 'None declared'],
+      ['Enforcement', `${rule.enforcement || 'undeclared'} (declared; not verified here)`],
+      ['Ownership', `${ownershipText[rule.ownership] || rule.ownership}${rule.module ? ` · emitted by ${rule.module} · file ${rule.fileState}` : ''}`],
+    ]),
+    el('h3', { text: 'Rendered destinations' }),
+    rule.renderings.length
+      ? table(
+          ['Harness', 'Destination', 'State', 'Dropped / degraded'],
+          rule.renderings.map((r) =>
+            el(
+              'tr',
+              {},
+              el('td', { text: r.harness }),
+              el('td', {}, r.target ? sourceButton(r.target) : el('span', { class: 'muted', text: 'Not emitted' })),
+              el('td', {}, badge(r.state)),
+              el('td', { class: 'subtle', text: r.note || (r.dropped.length ? r.dropped.join(', ') : '—') }),
+            ),
+          ),
+        )
+      : el('p', { class: 'muted', text: 'No destinations computed: the rule is unsupported or no harness set is recorded.' }),
+    sourceRow('.ai/render-report.md'),
+  ]);
+}
+function openHook(hook) {
+  showDetail(hook.id, [
+    evidenceAge({ generation: state.data.generation, changed: !state.data.consistent }),
+    el('div', { class: 'tag-row' }, badge('hook'), badge('managed')),
+    el('h2', { class: 'detail-title', text: hook.id }),
+    el('p', { text: hook.why || 'No rationale recorded.' }),
+    sourceRow('.ai/gates.toml'),
+    grid([
+      ['Trigger', `${hook.trigger}${hook.event ? ` → ${hook.event}` : ' (no harness event known)'}`],
+      ['Matcher', hook.matcher || 'None (every tool)'],
+      ['Engine', `${hook.engine || 'none'}${hook.engine ? (hook.hookEngine ? ' (hook engine)' : ' (not a hook engine)') : ''}`],
+      ['Table', hook.table || 'None'],
+      ['Module', hook.module || 'Not declared'],
+      ['Execution surface', 'Harness lifecycle hook; runs the repository launcher, never the runner tier'],
+      ['Launcher', hook.launcher ? '.ai/rungs.mjs present' : 'No .ai/rungs.mjs; the command below cannot resolve'],
+    ]),
+    el('h3', { text: 'Command the harness would run' }),
+    el('pre', { class: 'gate-command', text: hook.command }),
+    el('h3', { text: 'Emission per recorded harness' }),
+    hook.emission.length
+      ? table(
+          ['Harness', 'Target', 'State'],
+          hook.emission.map((e) =>
+            el('tr', {}, el('td', { text: e.harness }), el('td', {}, e.target ? sourceButton(e.target) : '—'), el('td', { class: 'subtle', text: e.degraded || 'Emitted' })),
+          ),
+        )
+      : el('p', { class: 'muted', text: 'No harness set recorded; emission not computed.' }),
+  ]);
+}
+function openHookEntry(entry) {
+  showDetail(`${entry.event} hook`, [
+    evidenceAge({ generation: state.data.generation, changed: !state.data.consistent }),
+    el('div', { class: 'tag-row' }, badge(entry.event), badge(entry.ownership)),
+    el('h2', { class: 'detail-title', text: entry.command }),
+    sourceRow(entry.file),
+    grid([
+      ['Event', entry.event],
+      ['Matcher', entry.matcher || 'None (every tool)'],
+      ['Type', entry.type],
+      ['Ownership', entry.gate ? `rungs-managed · declared gate ${entry.gate}` : 'Locally discovered; no declared gate uses this command'],
+      ['Execution surface', 'Claude Code lifecycle hook, if this settings file is loaded by the running harness'],
+    ]),
+    entry.files.length
+      ? el('section', { class: 'section-block' }, el('h3', { text: 'Repository files the command names' }), el('ul', {}, entry.files.map((path) => el('li', {}, sourceButton(path)))))
+      : el('p', { class: 'muted subtle', text: 'The command names no repository file that the scan found.' }),
+  ]);
+}
+
+function agentView() {
+  const agent = state.data.agent;
+  const content = [
+    heading('Agent setup', 'Skills, instructions, scoped rules and hooks present in this repository.'),
+    tabs(
+      [
+        ['skills', 'Skills'],
+        ['instructions', 'Instructions'],
+        ['rules', 'Rules'],
+        ['hooks', 'Hooks'],
+      ],
+      state.agentKind,
+      (kind) => {
+        state.agentKind = kind;
+        state.search = '';
+      },
+    ),
+    loadedNote(),
+  ];
+  if (!agent) return [...content, empty('Agent setup unavailable', 'This snapshot carries no agent section; refresh.')];
+  if (state.agentKind === 'skills') {
+    const inv = agent.skills;
+    content.push(...inventoryIntro(inv), el('div', { class: 'toolbar' }, searchBox()));
+    const rows = inv.skills.filter((s) => matches(`${s.name} ${s.description} ${s.path} ${s.ownership}`));
+    content.push(
+      el('p', { class: 'result-count', text: `${rows.length} skills · configured directory ${inv.configuredDirectory}${inv.emissionDirectory !== inv.configuredDirectory ? ` · module skills emit to ${inv.emissionDirectory}` : ''}` }),
+      rows.length
+        ? table(
+            ['Skill', 'Ownership', 'Read state', 'Declared', 'Neighbours named'],
+            rows.map((skill) =>
+              recordRow(
+                `skill:${skill.path}`,
+                () => openSkill(skill),
+                el('td', { class: 'work-title' }, btn(skill.name, () => openSkill(skill), 'link'), el('span', { class: 'secondary', text: skill.path })),
+                ownershipCell(skill),
+                el('td', {}, badge(skill.state), skill.configured ? null : el('span', { class: 'secondary', text: 'Outside configured directory' })),
+                el('td', { class: 'subtle', text: skill.extensionFields.length ? `spec + ${skill.extensionFields.join(', ')}` : skill.state === 'absent' ? '—' : 'spec fields only' }),
+                el('td', { class: 'subtle', text: skill.neighbours.join(', ') || '—' }),
+              ),
+            ),
+          )
+        : empty('No skills found', `No SKILL.md under ${inv.directories.join(' or ')}.`),
+    );
+    return content;
+  }
+  if (state.agentKind === 'instructions') {
+    const inv = agent.instructions;
+    content.push(...inventoryIntro(inv));
+    content.push(
+      table(
+        ['Document', 'Present', 'Ownership', 'Lines', 'Managed blocks', 'Bridge'],
+        inv.documents.map((doc) =>
+          recordRow(
+            `instruction:${doc.path}`,
+            () => openInstruction(doc),
+            el('td', { class: 'work-title' }, btn(doc.path, () => openInstruction(doc), 'link')),
+            el('td', {}, badge(doc.state)),
+            ownershipCell(doc),
+            el('td', { class: 'id', text: doc.state === 'absent' ? '—' : String(doc.lines) }),
+            el('td', { class: 'subtle', text: doc.blocks.join(', ') || '—' }),
+            el('td', { class: 'subtle', text: doc.includesAgents === null ? '—' : doc.includesAgents ? '@AGENTS.md include' : 'no include line' }),
+          ),
+        ),
+      ),
+    );
+    return content;
+  }
+  if (state.agentKind === 'rules') {
+    const inv = agent.rules;
+    content.push(...inventoryIntro(inv), el('div', { class: 'toolbar' }, searchBox()));
+    const rows = inv.rules.filter((r) => matches(`${r.file} ${r.description} ${r.paths.join(' ')} ${r.enforcement}`));
+    content.push(
+      el('p', { class: 'result-count', text: `${rows.length} rule sources · harnesses ${inv.harnesses.join(', ') || 'none recorded'}` }),
+      rows.length
+        ? table(
+            ['Rule', 'Scope', 'Enforcement', 'Ownership', 'Renderings'],
+            rows.map((rule) =>
+              recordRow(
+                `rule:${rule.path}`,
+                () => openRule(rule),
+                el('td', { class: 'work-title' }, btn(rule.file, () => openRule(rule), 'link'), el('span', { class: 'secondary', text: rule.description.slice(0, 140) })),
+                el('td', { class: 'subtle', text: rule.paths.join(' · ') || '—' }),
+                el('td', {}, badge(rule.enforcement || 'undeclared')),
+                ownershipCell(rule),
+                el('td', {}, rule.renderings.length ? rule.renderings.map((r) => el('div', {}, `${r.harness}: `, badge(r.state))) : badge(rule.state)),
+              ),
+            ),
+          )
+        : empty('No rule sources', 'No .ai/rules/*.md files were found.', sourceRow('.ai/render-report.md')),
+    );
+    return content;
+  }
+  const inv = agent.hooks;
+  content.push(...inventoryIntro(inv));
+  content.push(
+    el('h2', { class: 'section-heading', text: 'Declared hook gates' }),
+    inv.declared.length
+      ? table(
+          ['Gate', 'Trigger', 'Matcher', 'Engine', 'Emission'],
+          inv.declared.map((hook) =>
+            recordRow(
+              `hook:${hook.id}`,
+              () => openHook(hook),
+              el('td', { class: 'work-title' }, btn(hook.id, () => openHook(hook), 'link'), el('span', { class: 'secondary', text: hook.command })),
+              el('td', { class: 'subtle', text: `${hook.trigger}${hook.event ? ` → ${hook.event}` : ''}` }),
+              el('td', { class: 'id', text: hook.matcher || '—' }),
+              el('td', { class: 'subtle', text: hook.engine || '—' }),
+              el('td', {}, hook.emission.length ? hook.emission.map((e) => el('div', {}, `${e.harness}: `, badge(e.target ? 'emitted' : 'not emitted'))) : badge('not computed')),
+            ),
+          ),
+        )
+      : el('p', { class: 'muted', text: 'No gate in the registry declares a lifecycle trigger.' }),
+    el('h2', { class: 'section-heading', text: 'Harness settings hooks' }),
+    ...inv.settings.map((file) =>
+      el(
+        'section',
+        { class: 'section-block' },
+        sourceRow(file.path),
+        issuesBox(file.issues),
+        file.state === 'absent'
+          ? el('p', { class: 'muted', text: 'Absent.' })
+          : file.entries.length
+            ? table(
+                ['Event', 'Matcher', 'Command', 'Ownership', 'Named files'],
+                file.entries.map((entry, at) =>
+                  recordRow(
+                    `hookentry:${file.path}:${at}`,
+                    () => openHookEntry(entry),
+                    el('td', {}, badge(entry.event)),
+                    el('td', { class: 'id', text: entry.matcher || '—' }),
+                    el('td', { class: 'work-title' }, btn(entry.command, () => openHookEntry(entry), 'link')),
+                    el('td', {}, badge(entry.ownership), entry.gate ? el('span', { class: 'secondary', text: entry.gate }) : null),
+                    el('td', { class: 'subtle', text: entry.files.join(', ') || '—' }),
+                  ),
+                ),
+              )
+            : el('p', { class: 'muted', text: file.state === 'ok' ? 'Readable; no command hooks declared.' : 'Unreadable; see the issues above.' }),
+      ),
+    ),
+  );
+  return content;
+}
+
 function render() {
   const started = performance.now();
   if (!state.data) return;
@@ -2037,6 +2343,7 @@ function render() {
     work: workView,
     repository: repositoryView,
     gates: gatesView,
+    agent: agentView,
     diagnostics: diagnosticsView,
   };
   const jobRegion = $('job-region');
@@ -2388,11 +2695,17 @@ function fillPalette() {
       ['work', 'Work'],
       ['gates', 'Gates'],
       ['repository', 'Installation'],
+      ['agent', 'Agent setup'],
       ['diagnostics', 'Diagnostics'],
     ].map(([view, label]) => ({
       label,
       detail: 'View',
       open: () => navigate(view),
+    })),
+    ...(state.data?.agent?.skills?.skills || []).map((skill) => ({
+      label: skill.name,
+      detail: `Skill · ${skill.path}`,
+      open: () => openSkill(skill),
     })),
     ...(state.data?.work.items || []).map((doc) => ({
       label: `${doc.id} · ${doc.title}`,

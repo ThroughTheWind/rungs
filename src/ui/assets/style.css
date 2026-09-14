@@ -739,6 +739,13 @@ tr:focus-visible {
 .section-block {
   margin: 18px 0;
 }
+#main > .section-heading {
+  margin: 20px 16px 8px;
+  font: 600 12px var(--font-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
 .section-block h2,
 .section-block h3 {
   margin-bottom: 8px;

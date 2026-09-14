@@ -4,6 +4,7 @@ What the CLI is, and how it is specified.
 
 | Document | Status |
 | --- | --- |
+| [`local-interface-prompts-and-agent-setup-2026-09-14.md`](local-interface-prompts-and-agent-setup-2026-09-14.md) | **WI-104 / WI-105 evidence.** Contextual prompt handoffs and the Agent setup view: what was checked, measured cost, and the limits of an agent walkthrough |
 | [`local-interface-design-system-2026-09-14.md`](local-interface-design-system-2026-09-14.md) | **WI-103 integration evidence.** Supplied workbench design, offline assets, navigation, rendered checks and measured costs |
 | [`local-app-claude-design-prompt.md`](local-app-claude-design-prompt.md) | **Prepared 2026-09-14 under [WI-102](../backlog/archive/WI-102-local-interface-design-brief.md).** Self-contained Claude design brief: operator flows, synthetic data, states, visual direction, constraints and handoff deliverables; design proposals, not implementation authority |
 | [`local-app-design-review-2026-09-14.md`](local-app-design-review-2026-09-14.md) | **Reviewed 2026-09-14 under [WI-102](../backlog/archive/WI-102-local-interface-design-brief.md).** Freshness-verified rendered/source critique and prioritised operator improvements; distinguishes existing-data presentation from new contracts |
