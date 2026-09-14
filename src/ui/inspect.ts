@@ -148,7 +148,13 @@ export function inspectPin(root: string, version = uiVersion()) {
       launcher: true,
     };
   } catch (error) {
-    return { state: 'unknown', compatible: false, version: null, reason: errorText(error), launcher: true };
+    return {
+      state: 'unknown',
+      compatible: false,
+      version: null,
+      reason: errorText(error),
+      launcher: true,
+    };
   }
 }
 
@@ -189,7 +195,12 @@ function documents(
     }
     if (!info.isDirectory()) throw new Error('Expected a record directory.');
     const scan = scanTree(resolved.absolute);
-    issues.push(...scan.issues.map((i) => ({ path: `${directory}/${i.path}`, message: i.message })));
+    issues.push(
+      ...scan.issues.map((i) => ({
+        path: `${directory}/${i.path}`,
+        message: i.message,
+      })),
+    );
     for (const file of scan.files.filter(
       (file) =>
         (!directOnly || !file.includes('/')) &&
@@ -325,9 +336,15 @@ function ledgerState(root: string) {
         const row = JSON.parse(line);
         records.push({ line: i + 1, value: row });
         if (!object(row) || typeof row.id !== 'string' || typeof row.status !== 'string')
-          issues.push({ path: `.ai/.gate-ledger.jsonl:${i + 1}`, message: 'Unrecognized historical row shape.' });
+          issues.push({
+            path: `.ai/.gate-ledger.jsonl:${i + 1}`,
+            message: 'Unrecognized historical row shape.',
+          });
       } catch {
-        issues.push({ path: `.ai/.gate-ledger.jsonl:${i + 1}`, message: 'Malformed JSON row; inspect the source.' });
+        issues.push({
+          path: `.ai/.gate-ledger.jsonl:${i + 1}`,
+          message: 'Malformed JSON row; inspect the source.',
+        });
       }
     });
     return { records, issues };
@@ -427,7 +444,10 @@ export function inspectSnapshot(root: string) {
         modules.push({
           name,
           installed,
-          detection: { state: 'unknown', error: 'This module is not present in the executing CLI bundle.' },
+          detection: {
+            state: 'unknown',
+            error: 'This module is not present in the executing CLI bundle.',
+          },
         } as any);
       }
     const work =
@@ -506,8 +526,9 @@ export function inspectDiagnostics(root: string) {
   if (!snapshot.consistent || !['ok', 'absent'].includes(snapshot.install.record.state))
     throw new Error('Refresh a consistent, readable installation before running diagnostics.');
   const before = snapshot.generation;
+  const modules = loadAllModules(modulesRoot());
   const results = explain(
-    loadAllModules(modulesRoot()),
+    modules,
     snapshot.install.modules.map((m: any) => m.detection),
     root,
     fingerprint(root, modulesRoot()).files,
@@ -515,6 +536,17 @@ export function inspectDiagnostics(root: string) {
   const after = fingerprint(root, modulesRoot());
   return {
     ...results,
+    // The inspector labels evidence using the same manifest that selected the detector.
+    // A foreign repo need not have a registry; names or message text cannot establish a verdict.
+    reported: results.reported.map((group) => {
+      const declaration = modules
+        .find((mod) => mod.name === group.module)
+        ?.gates.find((gate) => gate.id === group.gate);
+      return {
+        ...group,
+        surface: declaration?.surface === 'explain' ? 'explain' : 'runner',
+      };
+    }),
     capturedAt: new Date().toISOString(),
     generation: before,
     changed: before !== after.generation || !after.complete,

@@ -7,6 +7,7 @@ import { startUi, runUi } from '../src/ui/server.ts';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fixture, item, registry, request, finished, until } from './ui-helpers.js';
+import { inspectUiFonts } from './ui-assets.js';
 
 async function serving(t, f, options = {}) {
   const ui = await startUi({ root: f.root, ...options });
@@ -66,13 +67,23 @@ test('local UI protects reads and actions and serves only packaged inert assets'
   });
   const ui = await serving(t, f);
   assert.equal((await fetch(`${ui.origin}/api/snapshot`)).status, 401);
-  assert.equal((await request(ui, '/api/snapshot', undefined, { Origin: 'https://unrelated.invalid' })).status, 403);
+  assert.equal(
+    (
+      await request(ui, '/api/snapshot', undefined, {
+        Origin: 'https://unrelated.invalid',
+      })
+    ).status,
+    403,
+  );
   // Fetch controls Host itself; use the wire-level transport to exercise rebinding protection.
   const hostileHost = await new Promise((resolve, reject) => {
     const req = httpRequest(
       `${ui.origin}/api/snapshot`,
       {
-        headers: { Host: 'unrelated.invalid', Authorization: `Bearer ${ui.token}` },
+        headers: {
+          Host: 'unrelated.invalid',
+          Authorization: `Bearer ${ui.token}`,
+        },
       },
       (res) => {
         res.resume();
@@ -89,6 +100,7 @@ test('local UI protects reads and actions and serves only packaged inert assets'
   assert.match(asset.headers.get('content-security-policy'), /frame-ancestors 'none'/);
   assert.equal(asset.headers.get('access-control-allow-origin'), null);
   const script = await (await fetch(`${ui.origin}/app.js`)).text();
+  await inspectUiFonts(ui.origin);
   assert.equal(
     /\.innerHTML\s*=|insertAdjacentHTML|document\.write\(/.test(script),
     false,
@@ -245,7 +257,10 @@ test('UI refuses malformed and oversized action bodies before any work runs', as
 });
 
 test('registry and pin edits reject old plans; disabled history stays disabled', async (t) => {
-  const f = fixture(t, { '.ai/gates.toml': registry(), 'check.cjs': 'require("fs").writeFileSync("executed","bad");' });
+  const f = fixture(t, {
+    '.ai/gates.toml': registry(),
+    'check.cjs': 'require("fs").writeFileSync("executed","bad");',
+  });
   const ui = await serving(t, f);
   const plan = (await request(ui, '/api/check-plan', {})).value;
   f.write('.ai/gates.toml', registry('node changed.cjs'));
@@ -312,6 +327,12 @@ test('diagnostics and check jobs/export preserve more than four findings from sh
   const diagnostics = (await request(ui, '/api/diagnostics', {})).value;
   const group = diagnostics.reported.find((group) => group.gate === 'instructions-stale-commands');
   assert.equal(group.findings.length, 60);
+  assert.equal(group.surface, 'runner');
+  const observations = diagnostics.reported.filter((entry) => entry.surface === 'explain');
+  assert.ok(
+    observations.some((entry) => entry.findings.length > 0),
+    'Explain-only evidence stays identifiable even without its declaration in the repository registry.',
+  );
   const plan = (await request(ui, '/api/check-plan', {})).value;
   const job = (await request(ui, '/api/jobs', { planId: plan.id })).value;
   const done = await finished(ui, job.id);

@@ -169,11 +169,18 @@ The local inspector is included in the current checkout for the next release. Ru
 from an installed candidate or `npm run rungs -- ui .` here. It serves packaged assets on
 `127.0.0.1`, opens one repository, and stops with Ctrl+C. The terminal address grants access to
 that process; keep it local. Work records, findings, decisions, installed artifacts and gate evidence
-link back to their files. Refresh does not run checks. **Prepare check run** shows the declared
+link back to their files. Refresh does not run checks. **Review check plan** shows the declared
 commands and their inherited authority before **Run checks** starts them. Cancellation stops the
 owned worker tree where supported; it does not undo command side effects or contain detached work.
 Upgrade/archive previews lead to CLI handoffs. See the [interface contract](docs/design/local-interface.md)
 for source states, pin compatibility, limits and the read-only mode.
+
+The workbench uses the Rungs design system with Paper/Blueprint themes, compact/comfortable
+density and packaged offline fonts. Evidence opens beside the list on wide screens and in a
+full-width dialog on narrow screens; Back and the document outline keep source navigation local.
+Work tables sort and filter without changing records. **Go to** (`Ctrl/Cmd+K`) searches views,
+work and gates; it never runs checks. Theme and density persist for the same local address;
+view filters stay in memory.
 
 ## Modules
 
@@ -277,7 +284,7 @@ nobody paid for does not ship.
 | [`docs/design/`](docs/design/README.md) | Product brief, module catalogue, verification |
 | [`docs/decisions/`](docs/decisions/README.md) | ADRs |
 | [`modules/`](modules/README.md) | The fifteen modules |
-| [`src/`](src/) | The CLI, ~14,200 lines (recursive TypeScript, browser JS/CSS/HTML, 2026-09-13; held within 10% by `docs-version-claims`) |
+| [`src/`](src/) | The CLI, ~15,300 lines (recursive TypeScript, browser JS/CSS/HTML, 2026-09-14; held within 10% by `docs-version-claims`) |
 
 ## Licence
 

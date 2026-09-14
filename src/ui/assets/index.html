@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light" data-density="compact">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <title>rungs · local repository</title>
     <link rel="stylesheet" href="/style.css" />
     <script type="module" src="/app.js"></script>
@@ -11,51 +11,94 @@
   <body>
     <a class="skip-link" href="#main">Skip to repository content</a>
     <div class="shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="rungs local inspector">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <rect y="0" width="32" height="2" />
+            <rect y="5" width="32" height="3" />
+            <rect y="11" width="32" height="4" />
+            <rect y="18" width="32" height="5" />
+            <rect y="26" width="32" height="6" />
+          </svg>
+          <span>rungs</span>
+        </a>
+        <strong id="repo-name">Connecting…</strong>
+        <span id="mode" class="badge">Local inspector</span>
+        <span id="connection" class="connection" role="status">Connecting</span>
+        <details class="identity-disclosure">
+          <summary>Identity</summary>
+          <div class="identity-sheet">
+            <h2>Repository identity</h2>
+            <span id="repo-root"></span><span id="repo-branch"></span> <span id="identity-version"></span
+            ><span id="identity-capture"></span>
+            <p>Your repository files are the source. Refresh reads files and runs no checks.</p>
+          </div>
+        </details>
+        <div class="top-actions">
+          <button id="refresh" type="button" class="quiet" title="Read current files; runs no checks">Refresh</button>
+          <button id="export" type="button" class="quiet">Export</button>
+          <button id="go-to" type="button" class="quiet" aria-haspopup="dialog">Go to <kbd>Ctrl K</kbd></button>
+        </div>
+      </header>
       <aside class="rail">
-        <a class="brand" href="/" aria-label="rungs local inspector"
-          ><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 27V5M25 27V5M7 9h18M7 16h18M7 23h18" /></svg
-          ><span>rungs<small>Local inspector</small></span></a
-        >
         <nav aria-label="Repository views" id="navigation">
           <button type="button" data-view="work">Work<span id="work-count"></span></button>
           <button type="button" data-view="gates">Gates<span id="gate-count"></span></button>
           <button type="button" data-view="repository">Installation</button>
           <button type="button" data-view="diagnostics">Diagnostics</button>
         </nav>
-        <div class="rail-note">
-          <span class="local-dot"></span>On this machine
-          <p>Your repository files are the source.</p>
-          <p id="mode"></p>
+        <div class="rail-settings">
+          <label for="theme">Appearance</label>
+          <select id="theme" aria-label="Appearance">
+            <option value="light">Paper</option>
+            <option value="dark">Blueprint</option>
+          </select>
+          <label for="density">Density</label>
+          <select id="density" aria-label="Density">
+            <option value="compact">Compact</option>
+            <option value="comfortable">Comfortable</option>
+          </select>
+          <span id="version">rungs</span>
         </div>
       </aside>
       <div class="workspace">
-        <header class="topbar">
-          <div class="identity">
-            <strong id="repo-name">Connecting to repository</strong><span id="repo-branch"></span
-            ><small id="repo-root"></small>
-          </div>
-          <div class="top-actions">
-            <button id="refresh" type="button">Refresh</button
-            ><button id="export" type="button" class="quiet">Export</button>
-          </div>
-        </header>
         <div class="freshness" id="freshness" role="status" aria-live="polite">Reading a local snapshot…</div>
-        <main id="main" tabindex="-1">
-          <div class="empty">
-            <h1>Opening the repository</h1>
-            <p>Reading installation, work records and the gate registry. No checks are running.</p>
-          </div>
-        </main>
+        <div class="workbench" id="workbench">
+          <main id="main" tabindex="-1">
+            <div class="empty">
+              <h1>Opening the repository</h1>
+              <p>Reading installation, work records and the gate registry. No checks are running.</p>
+            </div>
+          </main>
+          <dialog id="detail" aria-labelledby="detail-title">
+            <div class="detail-bar">
+              <button id="back-detail" type="button" aria-label="Back to previous evidence">← Back</button>
+              <h2 id="detail-title">Evidence</h2>
+              <button id="close-detail" type="button" aria-label="Close details">Close <kbd>Esc</kbd></button>
+            </div>
+            <nav id="breadcrumbs" aria-label="Evidence breadcrumb"></nav>
+            <div id="detail-content"></div>
+          </dialog>
+        </div>
         <section id="job-region" class="job-region" aria-label="Check run" hidden></section>
-        <footer><span id="version">rungs</span><span>Declared state and recorded evidence</span></footer>
       </div>
     </div>
-    <dialog id="detail" aria-labelledby="detail-title">
+    <dialog id="palette" aria-labelledby="palette-title">
       <div class="detail-bar">
-        <h2 id="detail-title">Evidence</h2>
-        <button id="close-detail" type="button" aria-label="Close details">Close</button>
+        <h2 id="palette-title">Go to</h2>
+        <button id="close-palette" type="button">Close</button>
       </div>
-      <div id="detail-content"></div>
+      <label class="palette-search"
+        >Find a view or record<input
+          id="palette-search"
+          type="search"
+          placeholder="Search views, work and gates…"
+          autocomplete="off"
+      /></label>
+      <div id="palette-results"></div>
+      <p class="muted subtle">
+        Navigation and inspection only. <kbd>/</kbd> Filter · <kbd>[</kbd> Previous evidence · <kbd>Esc</kbd> Close
+      </p>
     </dialog>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
   </body>

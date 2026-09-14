@@ -10,13 +10,56 @@ const state = {
   group: false,
   page: 0,
   surface: 'all',
-  gateMode: 'registry',
+  gateMode: 'runs',
+  sort: 'updated',
+  direction: 'desc',
+  limits: false,
+  unresolved: false,
+  unknown: false,
+  moduleState: 'all',
+  diagnosticKind: 'all',
+  resultFilter: 'all',
+  groupPages: {},
   diagnostics: null,
   busy: false,
   job: null,
   jobs: [],
 };
 const PAGE = 50;
+const viewMemory = new Map();
+const viewKeys = [
+  'search',
+  'status',
+  'type',
+  'archive',
+  'kind',
+  'group',
+  'page',
+  'surface',
+  'gateMode',
+  'sort',
+  'direction',
+  'limits',
+  'unresolved',
+  'unknown',
+  'moduleState',
+  'diagnosticKind',
+  'resultFilter',
+  'groupPages',
+];
+const defaultView = Object.fromEntries(viewKeys.map((key) => [key, state[key]]));
+function navigate(view) {
+  if (!state.data) return;
+  viewMemory.set(state.view, {
+    ...Object.fromEntries(viewKeys.map((key) => [key, state[key]])),
+    scroll: $('main').scrollTop,
+  });
+  Object.assign(state, defaultView, viewMemory.get(view) || {}, { view });
+  if ($('detail').open) $('detail').close();
+  render();
+  $('main').scrollTop = viewMemory.get(view)?.scroll || 0;
+  $('main').focus({ preventScroll: true });
+}
 const fragment = location.hash.slice(1);
 history.replaceState(null, '', location.pathname);
 let token = /^[\w-]{43}$/.test(fragment) ? fragment : '';
@@ -30,11 +73,11 @@ try {
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
-    if (value === undefined || value === null || value === false) continue;
+    if (value === undefined || value === null || (value === false && !key.startsWith('aria-'))) continue;
     if (key === 'text') node.textContent = String(value);
     else if (key === 'class') node.className = value;
     else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
-    else node.setAttribute(key, value === true ? '' : String(value));
+    else node.setAttribute(key, key.startsWith('aria-') ? String(value) : value === true ? '' : String(value));
   }
   node.append(...children.flat(Infinity).filter((child) => child !== null && child !== undefined));
   return node;
@@ -46,7 +89,10 @@ const replace = (node, ...children) =>
     ...children.flat(Infinity).filter((child) => child !== null && child !== undefined && child !== false),
   );
 const badge = (value) =>
-  el('span', { class: `badge ${String(value).replace(/[^\w-]/g, '')}`, text: String(value).replaceAll('_', ' ') });
+  el('span', {
+    class: `badge ${String(value).replace(/[^\w-]/g, '')}`,
+    text: String(value),
+  });
 const text = (value) =>
   value === undefined || value === null ? 'Not recorded' : typeof value === 'string' ? value : JSON.stringify(value);
 const date = (value) => (value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString() : text(value));
@@ -162,7 +208,7 @@ function table(headers, rows) {
         el(
           'tr',
           {},
-          headers.map((header) => el('th', { scope: 'col', text: header })),
+          headers.map((header) => (typeof header === 'string' ? el('th', { scope: 'col', text: header }) : header)),
         ),
       ),
       el('tbody', {}, rows),
@@ -254,6 +300,63 @@ function pagination(count) {
 }
 
 let detailFocus;
+let evidenceStack = [];
+let selectedRecord;
+const wideEvidence = matchMedia('(min-width: 1100px)');
+function updateSelection() {
+  document
+    .querySelectorAll('[data-record]')
+    .forEach((row) => row.classList.toggle('selected', row.dataset.record === selectedRecord));
+}
+function recordRow(key, open, ...children) {
+  return el(
+    'tr',
+    {
+      'data-record': key,
+      tabindex: '0',
+      onclick: (event) => {
+        if (!event.target.closest('button, a')) {
+          event.currentTarget.focus();
+          open();
+        }
+      },
+      onkeydown: (event) => {
+        if (event.target === event.currentTarget && ['Enter', ' '].includes(event.key)) {
+          event.preventDefault();
+          open();
+        }
+      },
+    },
+    children,
+  );
+}
+function displayEvidence() {
+  const entry = evidenceStack.at(-1);
+  if (!entry) return;
+  $('detail-title').textContent = entry.title;
+  replace($('detail-content'), entry.nodes);
+  $('detail-content').scrollTop = entry.scroll;
+  $('back-detail').disabled = evidenceStack.length < 2;
+  replace(
+    $('breadcrumbs'),
+    evidenceStack.map((item, index) =>
+      btn(item.title, () => backEvidence(index), 'link', {
+        disabled: index === evidenceStack.length - 1,
+        ...(index === evidenceStack.length - 1 ? { 'aria-current': 'location' } : {}),
+      }),
+    ),
+  );
+  markEvidence();
+  updateSelection();
+}
+function backEvidence(index = evidenceStack.length - 2) {
+  if (index < 0) return;
+  evidenceStack = evidenceStack.slice(0, index + 1);
+  displayEvidence();
+  const focus = evidenceStack.at(-1).focus;
+  if (focus?.isConnected) focus.focus({ preventScroll: true });
+  else $('close-detail').focus({ preventScroll: true });
+}
 // Bounded local timing probes for the fixture walkthrough; never sent or persisted.
 function recordRender(node, started) {
   node.dataset.renderCommitMs = (performance.now() - started).toFixed(2);
@@ -264,22 +367,71 @@ function recordRender(node, started) {
   );
 }
 function showDetail(title, children, started = performance.now()) {
-  if (!$('detail').open) detailFocus = document.activeElement;
-  $('detail-title').textContent = title;
-  replace($('detail-content'), children);
-  if (!$('detail').open) $('detail').showModal();
-  $('detail').scrollTop = 0;
-  markEvidence();
+  const nested = $('detail').open && $('detail').contains(document.activeElement);
+  if (!nested) {
+    detailFocus = document.activeElement;
+    selectedRecord = detailFocus?.closest('[data-record]')?.dataset.record;
+    evidenceStack = [];
+  } else if (evidenceStack.length) {
+    const previous = evidenceStack.at(-1);
+    previous.nodes = [...$('detail-content').childNodes];
+    previous.scroll = $('detail-content').scrollTop;
+    previous.focus = document.activeElement;
+  }
+  const wrapper = el('div', {}, children);
+  const headings = [...wrapper.querySelectorAll('.document h2, .document h3, .document h4')];
+  if (headings.length) {
+    const outline = el(
+      'details',
+      { class: 'outline' },
+      el('summary', { text: 'On this page' }),
+      el(
+        'nav',
+        { 'aria-label': 'Document outline' },
+        headings.map((node) =>
+          btn(
+            node.textContent,
+            () => {
+              node.tabIndex = -1;
+              node.scrollIntoView({ block: 'start' });
+              node.focus({ preventScroll: true });
+            },
+            'link',
+          ),
+        ),
+      ),
+    );
+    wrapper.prepend(outline);
+  }
+  evidenceStack.push({ title, nodes: [...wrapper.childNodes], scroll: 0 });
+  if (evidenceStack.length > 20) {
+    evidenceStack.shift();
+    notice('Keeping the latest 20 evidence steps.');
+  }
+  displayEvidence();
+  if (!$('detail').open) wideEvidence.matches ? $('detail').show() : $('detail').showModal();
+  $('detail-content').scrollTop = 0;
+  $('workbench').classList.add('has-detail');
   $('close-detail').focus({ preventScroll: true });
   recordRender($('detail'), started);
 }
+$('back-detail').onclick = () => backEvidence();
 $('close-detail').onclick = () => $('detail').close();
 $('detail').addEventListener('close', () => {
+  if ($('detail').open) return; // A breakpoint change closes and immediately reopens the same evidence.
+  $('workbench').classList.remove('has-detail');
+  evidenceStack = [];
+  selectedRecord = null;
+  updateSelection();
   if (detailFocus?.isConnected) detailFocus.focus();
   else $('main').focus({ preventScroll: true });
 });
-$('detail').addEventListener('click', (event) => {
-  if (event.target === $('detail') && event.clientX < $('detail').getBoundingClientRect().left) $('detail').close();
+wideEvidence.addEventListener('change', () => {
+  if (!$('detail').open) return;
+  const focus = document.activeElement;
+  $('detail').close();
+  wideEvidence.matches ? $('detail').show() : $('detail').showModal();
+  if (focus?.isConnected) focus.focus({ preventScroll: true });
 });
 
 // Render a small, inert Markdown subset. All repository text enters through text nodes, never HTML.
@@ -299,8 +451,21 @@ function inline(value, links = []) {
       const known = links.find((link) => link.target === target);
       if (known?.path && known.exists) nodes.push(sourceButton(known.path, label, known.line));
       else if (/^https?:\/\//i.test(target))
-        nodes.push(el('a', { href: target, target: '_blank', rel: 'noopener noreferrer', text: label }));
-      else nodes.push(el('span', { text: label, title: known?.exists === false ? `Unresolved: ${target}` : target }));
+        nodes.push(
+          el('a', {
+            href: target,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            text: label,
+          }),
+        );
+      else
+        nodes.push(
+          el('span', {
+            text: label,
+            title: known?.exists === false ? `Unresolved: ${target}` : target,
+          }),
+        );
     }
     start = match.index + part.length;
   }
@@ -382,8 +547,35 @@ function markdown(value, links = []) {
 
 async function openSource(path, line) {
   const source = await api(`/api/source?path=${encodeURIComponent(path)}`);
-  const raw = el('pre', { class: 'raw-source', tabindex: '0', text: source.text });
-  showDetail('Source', [
+  const raw = el('pre', {
+    class: 'raw-source',
+    tabindex: '0',
+    text: source.text,
+  });
+  let target;
+  if (Number.isInteger(line) && line > 0) {
+    const lines = source.text.split('\n');
+    if (line <= lines.length) {
+      target = el('mark', {
+        text: lines[line - 1] || ' ',
+        'aria-label': `Line ${line}`,
+      });
+      raw.classList.add('has-line');
+      replace(
+        raw,
+        el('span', {
+          class: 'source-part',
+          text: lines.slice(0, line - 1).join('\n') + (line > 1 ? '\n' : ''),
+        }),
+        target,
+        el('span', {
+          class: 'source-part',
+          text: lines.slice(line).join('\n'),
+        }),
+      );
+    }
+  }
+  showDetail(`${path.split('/').at(-1)}${line ? `:${line}` : ''}`, [
     sourceRow(path, line),
     source.state === 'absent'
       ? empty('Source is absent', 'The file is no longer present. Refresh the repository to update its references.')
@@ -414,9 +606,9 @@ async function openSource(path, line) {
         )
       : null,
   ]);
-  if (line)
+  if (target)
     requestAnimationFrame(() => {
-      raw.scrollTop = Math.max(0, (line - 5) * 18.6);
+      raw.scrollTop = Math.max(0, target.offsetTop - raw.offsetTop - 50);
     });
 }
 function openWork(doc) {
@@ -433,11 +625,18 @@ function openWork(doc) {
             void action(() => openSource(target ? target[1] : ref.paths[0], target ? Number(target[2]) : undefined));
           }
         })
-      : el('span', { class: 'badge unknown', text: `${ref.id}: ${ref.paths.length ? 'ambiguous' : 'unresolved'}` }),
+      : el('span', {
+          class: 'badge unknown',
+          text: `${ref.id}: ${ref.paths.length ? 'ambiguous' : 'unresolved'}`,
+        }),
   );
   showDetail(
     doc.id || 'Work record',
     [
+      evidenceAge({
+        generation: state.data.generation,
+        changed: !state.data.consistent,
+      }),
       el('div', { class: 'tag-row' }, badge(doc.status), badge(doc.type), doc.archived ? badge('archived') : null),
       el('h2', { class: 'detail-title', text: doc.title }),
       sourceRow(doc.path),
@@ -464,6 +663,10 @@ function openWork(doc) {
 }
 function openFinding(row) {
   showDetail(row.id || 'Finding', [
+    evidenceAge({
+      generation: state.data.generation,
+      changed: !state.data.consistent,
+    }),
     badge(row.section),
     sourceRow(row.path, row.line),
     ...Object.entries(row.cells).map(([key, value]) =>
@@ -472,10 +675,107 @@ function openFinding(row) {
   ]);
 }
 
+const recognizedStatuses = new Set([
+  'proposed',
+  'accepted',
+  'planned',
+  'in_progress',
+  'review',
+  'done',
+  'rejected',
+  'deferred',
+  'superseded',
+  'deprecated',
+]);
+function filterToggle(key, label) {
+  return btn(
+    label,
+    () => {
+      state[key] = !state[key];
+      state.page = 0;
+      state.groupPages = {};
+      render();
+    },
+    '',
+    { 'aria-pressed': state[key] },
+  );
+}
+function sortHeader(key, label) {
+  const active = state.sort === key;
+  return el(
+    'th',
+    {
+      scope: 'col',
+      'aria-sort': active ? (state.direction === 'asc' ? 'ascending' : 'descending') : 'none',
+    },
+    btn(`${label} ${active ? (state.direction === 'asc' ? '↑' : '↓') : '↕'}`, () => {
+      state.direction = active && state.direction === 'asc' ? 'desc' : 'asc';
+      state.sort = key;
+      state.page = 0;
+      render();
+    }),
+  );
+}
+function workTable(records) {
+  return table(
+    [
+      sortHeader('id', 'ID'),
+      sortHeader('title', 'Title'),
+      sortHeader('status', 'Declared status'),
+      sortHeader('type', 'Type'),
+      sortHeader('updated', 'Updated'),
+      'References · limits',
+    ],
+    records.map((doc) =>
+      recordRow(
+        doc.path,
+        () => openWork(doc),
+        el('td', { class: 'id', text: doc.id || 'Unrecognized id' }),
+        el(
+          'td',
+          { class: 'work-title' },
+          btn(doc.title, () => openWork(doc), 'link'),
+        ),
+        el(
+          'td',
+          {},
+          badge(doc.status),
+          !recognizedStatuses.has(doc.status)
+            ? el('span', {
+                class: 'secondary',
+                text: 'Unknown status; shown literally',
+              })
+            : null,
+        ),
+        el('td', { text: doc.type }),
+        el('td', {
+          class: 'id',
+          text: doc.fields.updated || doc.fields.date || '—',
+        }),
+        el(
+          'td',
+          { class: 'subtle' },
+          `${doc.references.length} refs`,
+          doc.references.some((ref) => ref.paths.length !== 1)
+            ? el('span', { class: 'secondary' }, badge('unresolved'))
+            : null,
+          doc.issues.length ? el('span', { class: 'secondary', text: 'Read limitations' }) : null,
+        ),
+      ),
+    ),
+  );
+}
+
 function workView() {
   const work = state.data.work;
   const content = [
-    heading('Work in this repository', 'Browse the declared work, then follow its decisions and evidence.'),
+    heading(
+      'Work',
+      'Declared records from the repository. Status is authored, not computed.',
+      btn('Preview archive', () => {
+        void action(() => preview('archive'));
+      }),
+    ),
     tabs(
       [
         ['items', 'Work items'],
@@ -536,9 +836,9 @@ function workView() {
         ? table(
             ['Finding', 'Section', 'Evidence'],
             pageRows(filtered).map((row) =>
-              el(
-                'tr',
-                {},
+              recordRow(
+                `${row.path}:${row.line}`,
+                () => openFinding(row),
                 el(
                   'td',
                   { class: 'work-title' },
@@ -573,15 +873,9 @@ function workView() {
       'div',
       { class: 'toolbar' },
       searchBox(),
-      select(
-        'status',
-        'Status',
-        [['all', 'All statuses'], ...statuses.map((s) => [s, s.replaceAll('_', ' ')])],
-        state.status,
-        (v) => {
-          state.status = v;
-        },
-      ),
+      select('status', 'Status', [['all', 'All statuses'], ...statuses.map((s) => [s, s])], state.status, (v) => {
+        state.status = v;
+      }),
       state.kind === 'items'
         ? select(
             'archive',
@@ -600,6 +894,9 @@ function workView() {
       select('type', 'Type', [['all', 'All types'], ...types.map((s) => [s, s])], state.type, (v) => {
         state.type = v;
       }),
+      filterToggle('limits', 'Read limitations'),
+      filterToggle('unresolved', 'Unresolved references'),
+      filterToggle('unknown', 'Unknown status'),
       state.kind === 'items'
         ? btn(
             state.group ? 'Show table' : 'Group by status',
@@ -613,13 +910,25 @@ function workView() {
         : null,
     ),
   );
-  const filtered = records.filter(
-    (doc) =>
-      (state.kind !== 'items' || state.archive === 'all' || doc.archived === (state.archive === 'archive')) &&
-      (state.status === 'all' || doc.status === state.status) &&
-      (state.type === 'all' || doc.type === state.type) &&
-      matches(`${doc.id} ${doc.title} ${doc.body}`),
-  );
+  const filtered = records
+    .filter(
+      (doc) =>
+        (state.kind !== 'items' || state.archive === 'all' || doc.archived === (state.archive === 'archive')) &&
+        (state.status === 'all' || doc.status === state.status) &&
+        (state.type === 'all' || doc.type === state.type) &&
+        (!state.limits || doc.issues.length > 0) &&
+        (!state.unresolved || doc.references.some((ref) => ref.paths.length !== 1)) &&
+        (!state.unknown || !recognizedStatuses.has(doc.status)) &&
+        matches(`${doc.id} ${doc.title} ${doc.status} ${doc.body}`),
+    )
+    .sort((a, b) => {
+      const left = state.sort === 'updated' ? a.fields.updated || a.fields.date || '' : a[state.sort] || '';
+      const right = state.sort === 'updated' ? b.fields.updated || b.fields.date || '' : b[state.sort] || '';
+      const order = String(left).localeCompare(String(right), undefined, {
+        numeric: true,
+      });
+      return (state.direction === 'desc' ? -order : order) || a.path.localeCompare(b.path);
+    });
   const shown = pageRows(filtered);
   content.push(
     el('div', {
@@ -642,52 +951,51 @@ function workView() {
       el(
         'div',
         { class: 'group-grid' },
-        [...new Set(shown.map((doc) => doc.status))].map((status) =>
-          el(
+        [...new Set(filtered.map((doc) => doc.status))].map((status) => {
+          const group = filtered.filter((doc) => doc.status === status);
+          const page = Math.min(state.groupPages[status] || 0, Math.max(0, Math.ceil(group.length / PAGE) - 1));
+          return el(
             'section',
             { class: 'work-group' },
+            el('h3', {}, status, el('span', { text: `${group.length} records in filtered group` })),
+            workTable(group.slice(page * PAGE, (page + 1) * PAGE)),
             el(
-              'h3',
-              {},
-              status.replaceAll('_', ' '),
-              el('span', { text: String(shown.filter((doc) => doc.status === status).length) }),
-            ),
-            shown
-              .filter((doc) => doc.status === status)
-              .map((doc) =>
-                btn(
-                  el('span', {}, el('span', { class: 'id', text: doc.id }), doc.title),
-                  () => openWork(doc),
-                  'group-item',
-                ),
+              'div',
+              { class: 'pagination' },
+              el('span', {
+                text: `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, group.length)} of ${group.length} · ${PAGE} per group page`,
+              }),
+              btn(
+                'Previous',
+                () => {
+                  state.groupPages = {
+                    ...state.groupPages,
+                    [status]: page - 1,
+                  };
+                  render();
+                },
+                '',
+                { disabled: page === 0 },
               ),
-          ),
-        ),
-      ),
-    );
-  } else
-    content.push(
-      table(
-        ['Record', 'Declared status', 'Type', 'References'],
-        shown.map((doc) =>
-          el(
-            'tr',
-            {},
-            el(
-              'td',
-              { class: 'work-title' },
-              el('span', { class: 'id', text: doc.id || 'Unrecognized id' }),
-              btn(doc.title, () => openWork(doc), 'link'),
-              doc.issues.length ? el('span', { class: 'secondary', text: 'Read limitations; inspect source' }) : null,
+              btn(
+                'Next',
+                () => {
+                  state.groupPages = {
+                    ...state.groupPages,
+                    [status]: page + 1,
+                  };
+                  render();
+                },
+                '',
+                { disabled: (page + 1) * PAGE >= group.length },
+              ),
             ),
-            el('td', {}, badge(doc.status)),
-            el('td', { text: doc.type }),
-            el('td', { class: 'subtle', text: doc.references.length ? String(doc.references.length) : '—' }),
-          ),
-        ),
+          );
+        }),
       ),
     );
-  content.push(pagination(filtered.length));
+  } else content.push(workTable(shown));
+  if (!state.group || state.kind !== 'items') content.push(pagination(filtered.length));
   if (work.session)
     content.push(
       el(
@@ -707,6 +1015,10 @@ function openModule(mod) {
   const detection = mod.detection;
   const groups = detection.ours ? Object.entries(detection.ours).filter(([, value]) => Array.isArray(value)) : [];
   showDetail(mod.name, [
+    evidenceAge({
+      generation: state.data.generation,
+      changed: !state.data.consistent,
+    }),
     badge(detection.state),
     el('h2', { class: 'detail-title', text: mod.summary || mod.name }),
     grid([
@@ -760,7 +1072,9 @@ function openModule(mod) {
     el('h3', { text: 'Parameters' }),
     el('pre', { text: JSON.stringify(mod.params || {}, null, 2) }),
     el('h3', { text: 'Provenance and maintenance' }),
-    el('p', { text: mod.provenance?.incident || mod.provenance?.rationale || 'No bundled provenance available.' }),
+    el('p', {
+      text: mod.provenance?.incident || mod.provenance?.rationale || 'No bundled provenance available.',
+    }),
     grid([
       ['Origin', mod.provenance?.kind],
       ['Sources', mod.provenance?.sources?.join(', ')],
@@ -780,6 +1094,13 @@ function openModule(mod) {
     ),
   ]);
 }
+function moduleDifferences(mod) {
+  if (!mod.detection.ours) return '—';
+  const values = ['diverged', 'missing', 'stale', 'kept'].filter((key) => mod.detection.ours[key]?.length);
+  return values.length
+    ? values.map((key) => el('div', { text: `${mod.detection.ours[key].length} ${key}` }))
+    : 'None reported';
+}
 function repositoryView() {
   const { install, scan, toolVersion } = state.data;
   const installed = install.modules.filter((mod) => mod.installed).length;
@@ -787,9 +1108,6 @@ function repositoryView() {
     heading('Installation', 'Compare what the repository records with the CLI bundle you are running.', [
       btn('Preview upgrade', () => {
         void action(() => preview('upgrade'));
-      }),
-      btn('Preview archive', () => {
-        void action(() => preview('archive'));
       }),
     ]),
     el(
@@ -806,23 +1124,72 @@ function repositoryView() {
     issuesBox(install.issues),
     issuesBox(scan.issues, 'The scan is incomplete'),
     sourceRow('.ai/rungs.toml'),
-    el('div', { class: 'toolbar' }, searchBox()),
+    el(
+      'div',
+      { class: 'toolbar' },
+      searchBox(),
+      select(
+        'module-state',
+        'State',
+        [
+          ['all', 'All states'],
+          ...[...new Set(install.modules.map((mod) => mod.detection.state))].map((value) => [value, value]),
+        ],
+        state.moduleState,
+        (value) => {
+          state.moduleState = value;
+        },
+      ),
+    ),
     table(
-      ['Module', 'Observed state', 'Installed / bundle', 'Rung'],
+      ['Module', 'Ownership', 'Observed presence', 'Differences', 'Installed / bundle', 'Rung'],
       install.modules
-        .filter((mod) => matches(`${mod.name} ${mod.summary} ${mod.detection.state}`))
+        .filter(
+          (mod) =>
+            (state.moduleState === 'all' || mod.detection.state === state.moduleState) &&
+            matches(`${mod.name} ${mod.summary} ${mod.detection.state}`),
+        )
         .map((mod) =>
-          el(
-            'tr',
-            {},
+          recordRow(
+            `module:${mod.name}`,
+            () => openModule(mod),
             el(
               'td',
               { class: 'work-title' },
               btn(mod.name, () => openModule(mod), 'link'),
-              el('span', { class: 'secondary', text: mod.summary || 'Module unavailable in this bundle' }),
+              el('span', {
+                class: 'secondary',
+                text: mod.summary || 'Module unavailable in this bundle',
+              }),
             ),
-            el('td', {}, badge(mod.detection.state)),
-            el('td', { class: 'subtle', text: `${mod.installed?.version || '—'} / ${mod.version || '—'}` }),
+            el('td', {
+              text: mod.installed
+                ? `Recorded · ${mod.installed.state || 'installed'}`
+                : mod.detection.state === 'theirs'
+                  ? 'Repository convention'
+                  : 'Not recorded',
+            }),
+            el(
+              'td',
+              {},
+              el('span', {
+                text:
+                  {
+                    'ours-current': 'Files match record',
+                    'ours-diverged': 'Files differ from record',
+                    theirs: 'Existing equivalent',
+                    paradigm: 'Different convention',
+                    absent: 'Not detected',
+                    unknown: 'Cannot determine',
+                  }[mod.detection.state] || 'Unrecognized state',
+              }),
+              el('span', { class: 'secondary' }, badge(mod.detection.state)),
+            ),
+            el('td', { class: 'subtle' }, moduleDifferences(mod)),
+            el('td', {
+              class: 'subtle',
+              text: `${mod.installed?.version || '—'} / ${mod.version || '—'}`,
+            }),
             el('td', { text: mod.rung ?? '—' }),
           ),
         ),
@@ -831,22 +1198,32 @@ function repositoryView() {
       'section',
       { class: 'section-block' },
       el('h2', { text: 'Harnesses and rendering' }),
-      el('p', { text: install.record.value?.harnesses?.join(', ') || 'No harnesses recorded.' }),
+      el('p', {
+        text: install.record.value?.harnesses?.join(', ') || 'No harnesses recorded.',
+      }),
       sourceRow('.ai/render-report.md'),
       issuesBox(install.report.issues),
       install.report.value
         ? markdown(install.report.value.text, install.report.value.links)
-        : el('p', { class: 'muted', text: 'No readable render report is present.' }),
+        : el('p', {
+            class: 'muted',
+            text: 'No readable render report is present.',
+          }),
     ),
     el(
       'section',
       { class: 'section-block' },
       el('h2', { text: 'Install journal' }),
       install.journal.state === 'absent'
-        ? el('p', { class: 'muted', text: 'No interrupted-install journal is present.' })
+        ? el('p', {
+            class: 'muted',
+            text: 'No interrupted-install journal is present.',
+          })
         : [
             issuesBox(install.journal.issues),
-            el('pre', { text: JSON.stringify(install.journal.value || {}, null, 2) }),
+            el('pre', {
+              text: JSON.stringify(install.journal.value || {}, null, 2),
+            }),
             el('p', {
               class: 'muted',
               text: 'Inspect the journal and use the CLI to resume the recorded module set. This view never resumes an install.',
@@ -911,9 +1288,67 @@ async function preview(operation) {
   ]);
 }
 
+function findingLocation(finding) {
+  const match = /^line (\d+):/.exec(finding.message);
+  return finding.file ? sourceRow(finding.file, match ? Number(match[1]) : undefined) : null;
+}
+function findingEvidence(findings) {
+  const wrapper = el('div');
+  let page = 0;
+  function draw() {
+    const focused = wrapper.contains(document.activeElement) ? document.activeElement.textContent : null;
+    replace(
+      wrapper,
+      el(
+        'div',
+        { class: 'pagination' },
+        el('span', {
+          text: `${page * PAGE + 1}–${Math.min((page + 1) * PAGE, findings.length)} of ${findings.length} findings`,
+        }),
+        btn(
+          'Previous findings',
+          () => {
+            page--;
+            draw();
+          },
+          '',
+          { disabled: page === 0 },
+        ),
+        btn(
+          'Next findings',
+          () => {
+            page++;
+            draw();
+          },
+          '',
+          { disabled: (page + 1) * PAGE >= findings.length },
+        ),
+      ),
+      findings
+        .slice(page * PAGE, (page + 1) * PAGE)
+        .map((finding) =>
+          el('section', { class: 'section-block' }, el('pre', { text: finding.message }), findingLocation(finding)),
+        ),
+    );
+    if (focused) {
+      const controls = [...wrapper.querySelectorAll('.pagination button:not(:disabled)')];
+      (controls.find((button) => button.textContent === focused) || controls[0])?.focus({ preventScroll: true });
+    }
+  }
+  draw();
+  return wrapper;
+}
 function openGate(gate, run) {
   const mod = state.data.install.modules.find((mod) => mod.name === gate.module);
   showDetail(gate.id, [
+    evidenceAge(
+      run && state.job
+        ? state.job.result || state.job.plan
+        : {
+            generation: state.data.generation,
+            changed: !state.data.consistent,
+          },
+    ),
     el(
       'div',
       { class: 'tag-row' },
@@ -934,26 +1369,24 @@ function openGate(gate, run) {
       ? [el('h3', { text: 'Repository command' }), el('pre', { class: 'gate-command', text: gate.command })]
       : null,
     mod?.provenance
-      ? el('p', { class: 'muted subtle', text: mod.provenance.incident || mod.provenance.rationale })
+      ? el('p', {
+          class: 'muted subtle',
+          text: mod.provenance.incident || mod.provenance.rationale,
+        })
       : null,
     run
       ? [
           el('h3', { text: 'Recorded result in this session' }),
           grid([
             ['Status', badge(run.status)],
-            ['Duration', `${run.ms} ms`],
+            ['Duration', run.ms === undefined ? 'Not recorded' : `${run.ms} ms`],
             ['Examined', run.examined],
           ]),
           run.findings.length
-            ? run.findings.map((finding) =>
-                el(
-                  'section',
-                  { class: 'section-block' },
-                  el('pre', { text: finding.message }),
-                  finding.file ? sourceRow(finding.file) : null,
-                ),
-              )
-            : el('p', { text: 'No findings in this result. Scope is limited to what this invocation examined.' }),
+            ? findingEvidence(run.findings)
+            : el('p', {
+                text: 'No findings in this result. Scope is limited to what this invocation examined.',
+              }),
         ]
       : el('p', {
           class: 'muted',
@@ -985,7 +1418,7 @@ function gatesView() {
     registry = gates.registry.value;
   const actions = [
     btn(
-      'Prepare check run',
+      'Review check plan',
       () => {
         void action(prepareChecks);
       },
@@ -993,16 +1426,13 @@ function gatesView() {
     ),
   ];
   const content = [
-    heading(
-      'Gates and recorded results',
-      'Inspect what runs, why it exists, and what each result actually examined.',
-      actions,
-    ),
+    heading('Gates', 'Session runs, declarations and the local ledger are distinct evidence.', actions),
     issuesBox(gates.registry.issues),
     tabs(
       [
-        ['registry', 'Registered gates'],
-        ['history', 'Local history'],
+        ['runs', 'Session runs'],
+        ['registry', 'Declarations'],
+        ['history', 'Historical ledger'],
       ],
       state.gateMode,
       (mode) => {
@@ -1013,6 +1443,23 @@ function gatesView() {
     el('p', { class: 'muted subtle', text: budgetText(gates.budget.value) }),
     issuesBox(gates.budget.issues),
   ];
+  if (state.gateMode === 'runs') {
+    content.push(
+      el('p', {
+        class: 'muted subtle',
+        text: `${state.jobs.length} of 8 retained runs in this launch. Reviewing a plan runs nothing; Run checks starts the selected operation.`,
+      }),
+    );
+    content.push(el('div', { id: 'job-slot' }));
+    if (!state.job)
+      content.push(
+        empty(
+          'No session runs yet',
+          'Review the current check plan to inspect its selection and execution authority, then run it explicitly.',
+        ),
+      );
+    return content;
+  }
   if (state.gateMode === 'history') {
     content.push(
       el('p', {
@@ -1033,8 +1480,13 @@ function gatesView() {
                 {},
                 el('td', { class: 'id', text: row.value?.id || 'Unknown row' }),
                 el('td', {}, badge(row.value?.status || 'unknown')),
-                el('td', { class: 'subtle', text: date(row.value?.run || row.value?.at) }),
-                el('td', { text: typeof row.value?.ms === 'number' ? `${row.value.ms} ms` : 'Unknown' }),
+                el('td', {
+                  class: 'subtle',
+                  text: date(row.value?.run || row.value?.at),
+                }),
+                el('td', {
+                  text: typeof row.value?.ms === 'number' ? `${row.value.ms} ms` : 'Unknown',
+                }),
                 el('td', {}, sourceButton('.ai/.gate-ledger.jsonl', `Line ${row.line}`, row.line)),
               ),
             ),
@@ -1087,9 +1539,9 @@ function gatesView() {
       ? table(
           ['Gate', 'Surface', 'Tier', 'Selected run'],
           pageRows(rows).map((gate) =>
-            el(
-              'tr',
-              {},
+            recordRow(
+              `gate:${gate.id}`,
+              () => openGate(gate, runs.get(gate.id)),
               el(
                 'td',
                 { class: 'work-title' },
@@ -1105,7 +1557,14 @@ function gatesView() {
                 'td',
                 {},
                 badge(
-                  runs.get(gate.id)?.status || (gate.implementation === 'unimplemented' ? 'unimplemented' : 'not run'),
+                  runs.get(gate.id)?.status ||
+                    (gate.executionSurface !== 'runner'
+                      ? gate.executionSurface
+                      : state.job && !state.job.plan.gates.some((selected) => selected.id === gate.id)
+                        ? 'not selected'
+                        : gate.implementation === 'unimplemented'
+                          ? 'unimplemented'
+                          : 'not run'),
                 ),
               ),
             ),
@@ -1134,7 +1593,9 @@ async function prepareChecks() {
     const current = ++serial;
     result.replaceChildren(el('p', { class: 'muted', text: 'Resolving the current operation…' }));
     try {
-      const plan = await api('/api/check-plan', { tier: chooser.value || null });
+      const plan = await api('/api/check-plan', {
+        tier: chooser.value || null,
+      });
       if (serial !== current) return;
       replace(
         result,
@@ -1143,6 +1604,8 @@ async function prepareChecks() {
           ['CLI version', plan.toolVersion],
           ['Repository pin', plan.pin.version || plan.pin.state],
           ['Selected gates', plan.gates.length],
+          ['Source generation', plan.generation.slice(0, 12)],
+          ['Prepared', date(plan.capturedAt)],
         ]),
         el('div', { class: 'callout' }, plan.authority),
         issuesBox(plan.reasons, 'Check execution is unavailable'),
@@ -1153,7 +1616,13 @@ async function prepareChecks() {
               'tr',
               {},
               el('td', { class: 'id', text: gate.id }),
-              el('td', {}, el('code', { text: gate.command || `Declared engine: ${gate.engine || 'unimplemented'}` })),
+              el(
+                'td',
+                {},
+                el('code', {
+                  text: gate.command || `Declared engine: ${gate.engine || 'unimplemented'}`,
+                }),
+              ),
             ),
           ),
         ),
@@ -1166,9 +1635,14 @@ async function prepareChecks() {
               void action(async () => {
                 const job = await api('/api/jobs', { planId: plan.id });
                 state.job = job;
-                state.jobs.push({ id: job.id, status: job.status, startedAt: job.startedAt });
+                state.jobs.push({
+                  id: job.id,
+                  status: job.status,
+                  startedAt: job.startedAt,
+                });
                 $('detail').close();
-                state.view = 'gates';
+                navigate('gates');
+                state.gateMode = 'runs';
                 render();
                 renderJob();
                 pollJob(job.id);
@@ -1189,7 +1663,7 @@ async function prepareChecks() {
     }
   }
   chooser.onchange = load;
-  showDetail('Prepare a check run', [
+  showDetail('Check plan', [
     el('p', { text: 'Review the selected operation, then run it explicitly.' }),
     el('div', { class: 'inline-controls' }, chooser),
     result,
@@ -1240,7 +1714,24 @@ function diagnosticsView() {
     result.changed
       ? issuesBox(['Source changed during the pass. These results are not a consistent current snapshot.'])
       : null,
-    el('div', { class: 'toolbar' }, searchBox()),
+    el(
+      'div',
+      { class: 'toolbar' },
+      searchBox(),
+      select(
+        'diagnostic-kind',
+        'Kind',
+        [
+          ['all', 'All evidence'],
+          ['observation', 'Observations · explain only'],
+          ['problem', 'Reported problems'],
+        ],
+        state.diagnosticKind,
+        (value) => {
+          state.diagnosticKind = value;
+        },
+      ),
+    ),
   );
   const rows = result.reported
     .flatMap((group) =>
@@ -1250,36 +1741,58 @@ function diagnosticsView() {
         module: group.module,
         why: group.why,
         examined: group.examined,
+        kind: group.surface === 'explain' ? 'observation' : 'problem',
       })),
     )
-    .filter((finding) => matches(`${finding.gate} ${finding.file || ''} ${finding.message}`));
+    .filter(
+      (finding) =>
+        (state.diagnosticKind === 'all' || finding.kind === state.diagnosticKind) &&
+        matches(`${finding.gate} ${finding.file || ''} ${finding.message}`),
+    );
   content.push(
     rows.length
-      ? el(
-          'div',
-          { class: 'diagnostic-list' },
-          pageRows(rows).map((finding) =>
-            el(
-              'article',
-              { class: 'diagnostic-row' },
-              btn(
-                finding.message.split('\n')[0].slice(0, 240),
-                () =>
-                  showDetail(finding.gate, [
-                    evidenceAge(result),
-                    el('p', { class: 'muted', text: finding.why || '' }),
-                    el('pre', { text: finding.message }),
-                    finding.file ? sourceRow(finding.file) : null,
-                    grid([
-                      ['Module', finding.module],
-                      ['Examined', finding.examined],
-                    ]),
-                  ]),
-                'link',
+      ? table(
+          ['Kind', 'Evidence', 'Detector · scope'],
+          pageRows(rows).map((finding) => {
+            const open = () =>
+              showDetail(finding.gate, [
+                badge(finding.kind),
+                evidenceAge(result),
+                el('p', { class: 'muted', text: finding.why || '' }),
+                el('pre', { text: finding.message }),
+                findingLocation(finding),
+                grid([
+                  ['Module', finding.module],
+                  ['Examined', finding.examined],
+                ]),
+                finding.kind === 'observation'
+                  ? el('p', {
+                      class: 'muted',
+                      text: 'Explain-only observation. This detector does not enforce a verdict.',
+                    })
+                  : null,
+              ]);
+            return recordRow(
+              `diagnostic:${finding.gate}:${finding.file || ''}:${finding.message}`,
+              open,
+              el('td', {}, badge(finding.kind)),
+              el(
+                'td',
+                { class: 'work-title' },
+                btn(finding.message.split('\n')[0].slice(0, 240), open, 'link'),
+                finding.file ? el('span', { class: 'secondary' }, sourceButton(finding.file)) : null,
               ),
-              el('span', { class: 'secondary', text: `${finding.gate}${finding.file ? ` | ${finding.file}` : ''}` }),
-            ),
-          ),
+              el(
+                'td',
+                {},
+                el('span', { class: 'id', text: finding.gate }),
+                el('span', {
+                  class: 'secondary',
+                  text: `${finding.examined} examined · ${finding.module}`,
+                }),
+              ),
+            );
+          }),
         )
       : empty(
           'No matching findings reported',
@@ -1295,7 +1808,20 @@ function diagnosticsView() {
       el('p', {
         text: `${result.skipped.command} command declarations were skipped; diagnostics do not run repository commands.`,
       }),
-      el('pre', { text: JSON.stringify(result.skipped, null, 2) }),
+      issuesBox(
+        result.skipped.errored.map((error) => `${error.gate}: ${error.message}`),
+        'Detector errors',
+      ),
+      grid([
+        ['Unimplemented', result.skipped.unimplemented.join(', ') || 'None'],
+        ['Undeclared applicability', result.skipped.undeclared.join(', ') || 'None'],
+      ]),
+      el(
+        'details',
+        {},
+        el('summary', { text: 'Raw skip and error record' }),
+        el('pre', { text: JSON.stringify(result.skipped, null, 2) }),
+      ),
     ),
   );
   return content;
@@ -1311,10 +1837,20 @@ function render() {
     if (button.dataset.view === state.view) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  const views = { work: workView, repository: repositoryView, gates: gatesView, diagnostics: diagnosticsView };
+  const views = {
+    work: workView,
+    repository: repositoryView,
+    gates: gatesView,
+    diagnostics: diagnosticsView,
+  };
+  const jobRegion = $('job-region');
   $('main').replaceChildren(...views[state.view]().flat(Infinity).filter(Boolean));
+  if ($('job-slot')) $('job-slot').append(jobRegion);
+  else $('workbench').after(jobRegion);
+  renderJob();
+  updateSelection();
   markEvidence();
-  if (id && $(id) && !$('detail').open) {
+  if (id && $(id) && (!active?.closest('#detail') || !$('detail').open)) {
     $(id).focus({ preventScroll: true });
     if (selection !== null && $(id) instanceof HTMLInputElement) $(id).setSelectionRange(selection, selection);
   }
@@ -1323,27 +1859,58 @@ function render() {
 function renderJob() {
   const area = $('job-region'),
     job = state.job;
-  area.hidden = !job;
-  if (!job) return;
+  area.hidden = !job || state.view !== 'gates' || state.gateMode !== 'runs';
+  if (area.hidden) return;
   const outputOpen = area.querySelector('[data-output]')?.open || false;
-  const resultsOpen = area.querySelector('[data-results]')?.open || false;
   const chooser = el(
     'select',
     {
+      id: 'session-run',
       'aria-label': 'Session run',
       onchange: (event) => {
         void action(async () => {
           state.job = await api(`/api/jobs/${event.target.value}`);
+          state.resultFilter = 'all';
           renderJob();
           render();
           if (state.job.status === 'running') pollJob(state.job.id);
         });
       },
     },
-    state.jobs.map((run) => el('option', { value: run.id, text: `${date(run.startedAt)} (${run.status})` })),
+    state.jobs.map((run) =>
+      el('option', {
+        value: run.id,
+        text: `${date(run.startedAt)} (${run.status})`,
+      }),
+    ),
   );
   chooser.value = job.id;
   const registry = state.data?.gates.registry.value?.gates || [];
+  const recorded = new Map(job.runs.map((run) => [run.id, run]));
+  const selected = new Set(job.plan.gates.map((gate) => gate.id));
+  const rows = [
+    ...job.runs,
+    ...job.plan.gates
+      .filter((gate) => !recorded.has(gate.id))
+      .map((gate) => ({
+        ...gate,
+        status: job.currentGate === gate.id ? 'running' : 'not run',
+        findings: [],
+      })),
+    ...registry
+      .filter((gate) => gate.executionSurface === 'runner' && !selected.has(gate.id))
+      .map((gate) => ({ ...gate, status: 'not selected', findings: [] })),
+  ];
+  const counts = Object.fromEntries(
+    [...new Set(rows.map((run) => run.status))].map((status) => [
+      status,
+      rows.filter((run) => run.status === status).length,
+    ]),
+  );
+  const elapsed = Math.max(
+    0,
+    (Date.parse(job.finishedAt || new Date().toISOString()) - Date.parse(job.startedAt)) / 1000,
+  );
   replace(
     area,
     el(
@@ -1352,7 +1919,7 @@ function renderJob() {
       el(
         'div',
         {},
-        el('h2', { 'aria-live': 'polite' }, 'Check run ', badge(job.status)),
+        el('h2', { 'aria-live': 'polite' }, 'Selected run ', badge(job.status)),
         el('span', {
           class: 'secondary',
           text: job.currentGate ? `Running ${job.currentGate}` : `${job.runs.length} recorded gate results`,
@@ -1370,8 +1937,38 @@ function renderJob() {
             },
             'danger',
           )
-        : chooser,
+        : null,
+      chooser,
     ),
+    el(
+      'div',
+      { class: 'run-summary' },
+      [
+        [
+          'Outcome',
+          {
+            completed: 'Passed',
+            failed: 'Failed',
+            error: 'Incomplete',
+            interrupted: 'Interrupted',
+            running: 'Running',
+          }[job.status],
+          `${job.plan.tier || 'Default'} · ${job.plan.gates.length} selected gates`,
+        ],
+        [
+          'Results',
+          `${counts.pass || 0} pass · ${counts.fail || 0} fail`,
+          Object.entries(counts)
+            .filter(([key]) => !['pass', 'fail'].includes(key))
+            .map(([key, value]) => `${value} ${key}`)
+            .join(' · ') || 'All selected results recorded',
+        ],
+        ['Elapsed', `${elapsed.toFixed(1)} s`, 'This invocation only'],
+      ].map(([label, value, note]) =>
+        el('dl', {}, el('dt', { text: label }), el('dd', {}, value, el('small', { text: note }))),
+      ),
+    ),
+    evidenceAge(job.result || job.plan),
     el('p', {
       class: 'muted subtle',
       text: `${date(job.startedAt)}${job.result?.changed ? ' | Files changed during this run; result scope is stale.' : ' | Results describe this invocation, not continuing repository validity.'}`,
@@ -1379,27 +1976,52 @@ function renderJob() {
     issuesBox(job.error ? [job.error] : []),
     job.termination ? el('p', { class: 'muted subtle', text: job.termination }) : null,
     el(
-      'details',
-      { 'data-results': '', open: resultsOpen },
-      el('summary', { text: 'Gate results and findings' }),
-      table(
-        ['Gate', 'Result', 'Duration', 'Examined'],
-        job.runs.map((run) =>
-          el(
-            'tr',
-            {},
-            el(
-              'td',
-              {},
-              btn(run.id, () => openGate(registry.find((gate) => gate.id === run.id) || run, run), 'link'),
-            ),
-            el('td', {}, badge(run.status)),
-            el('td', { text: `${run.ms} ms` }),
-            el('td', { text: run.examined }),
-          ),
-        ),
+      'div',
+      { class: 'toolbar' },
+      select(
+        'run-result-filter',
+        'Result',
+        [['all', 'All results'], ...Object.entries(counts).map(([status, count]) => [status, `${status} · ${count}`])],
+        state.resultFilter,
+        (value) => {
+          state.resultFilter = value;
+        },
       ),
     ),
+    el(
+      'section',
+      { 'data-results': '' },
+      table(
+        ['Gate', 'Result', 'Duration', 'Examined', 'Findings'],
+        rows
+          .filter((run) => state.resultFilter === 'all' || run.status === state.resultFilter)
+          .map((run) =>
+            recordRow(
+              `run:${job.id}:${run.id}`,
+              () => openGate(registry.find((gate) => gate.id === run.id) || run, run),
+              el(
+                'td',
+                {},
+                btn(run.id, () => openGate(registry.find((gate) => gate.id === run.id) || run, run), 'link'),
+              ),
+              el('td', {}, badge(run.status)),
+              el('td', {
+                class: 'id',
+                text: run.ms === undefined ? '—' : `${run.ms} ms`,
+              }),
+              el('td', { class: 'id', text: run.examined ?? '—' }),
+              el('td', {
+                class: 'id',
+                text: recorded.has(run.id) ? run.findings.length : '—',
+              }),
+            ),
+          ),
+      ),
+    ),
+    el('p', {
+      class: 'muted subtle',
+      text: 'Examined counts belong to each gate and may overlap. Unselected gates and incomplete results are not passes.',
+    }),
     el(
       'details',
       { 'data-output': '', open: outputOpen },
@@ -1409,6 +2031,8 @@ function renderJob() {
       el('pre', { text: job.output || 'No command output received.' }),
     ),
   );
+  markEvidence();
+  updateSelection();
 }
 let polling;
 function pollJob(id) {
@@ -1432,6 +2056,7 @@ function pollJob(id) {
 }
 async function refresh() {
   $('refresh').disabled = true;
+  $('connection').textContent = 'Reading';
   $('freshness').textContent = 'Reading current files…';
   try {
     const first = !state.data;
@@ -1453,7 +2078,19 @@ async function refresh() {
         ? `${git.branch || 'Detached'}${git.head ? ` / ${git.head.slice(0, 8)}` : ' / unborn'}${git.dirty ? ' / changes present' : ''}`
         : 'Git unavailable';
     $('version').textContent = `rungs ${state.data.toolVersion}`;
-    $('mode').textContent = state.data.readOnly ? 'Read-only mode' : 'Checks run only when you request them.';
+    $('identity-version').textContent =
+      `CLI ${state.data.toolVersion} · pin ${state.data.install.pin.version || state.data.install.pin.state}`;
+    $('identity-capture').textContent =
+      `Captured ${date(state.data.capturedAt)} · ${state.data.generation.slice(0, 12)}`;
+    $('mode').textContent = state.data.readOnly
+      ? 'Read-only mode'
+      : state.data.install.pin.compatible
+        ? 'Checks available'
+        : 'Checks unavailable';
+    $('mode').title = state.data.readOnly
+      ? 'Check execution is disabled for this launch.'
+      : state.data.install.pin.reason;
+    $('connection').textContent = 'Connected';
     $('work-count').textContent = String(state.data.work.items.filter((doc) => !doc.archived).length);
     $('gate-count').textContent = String(state.data.gates.registry.value?.gates.length || 0);
     $('freshness').className = state.data.consistent ? 'freshness' : 'freshness stale';
@@ -1462,6 +2099,7 @@ async function refresh() {
     render();
     renderJob();
   } catch (error) {
+    $('connection').textContent = 'Unavailable';
     $('freshness').className = 'freshness error';
     $('freshness').textContent = error.message;
     if (!state.data)
@@ -1469,7 +2107,10 @@ async function refresh() {
         empty(
           'Could not read the repository',
           error.message,
-          el('p', { class: 'muted', text: 'Open the complete local launch address from the running rungs process.' }),
+          el('p', {
+            class: 'muted',
+            text: 'Open the complete local launch address from the running rungs process.',
+          }),
         ),
       );
     else notice(error.message);
@@ -1480,11 +2121,7 @@ async function refresh() {
 $('navigation').onclick = (event) => {
   const button = event.target.closest('[data-view]');
   if (!button || !state.data) return;
-  state.view = button.dataset.view;
-  state.search = '';
-  state.page = 0;
-  render();
-  $('main').focus({ preventScroll: true });
+  navigate(button.dataset.view);
 };
 $('refresh').onclick = refresh;
 $('export').onclick = () => {
@@ -1503,6 +2140,7 @@ setInterval(() => {
   checkingFreshness = true;
   api('/api/freshness')
     .then((value) => {
+      $('connection').textContent = 'Connected';
       observedGeneration = value.complete ? value.generation : null;
       markEvidence();
       if (value.generation !== state.data.generation || !value.complete) {
@@ -1512,6 +2150,7 @@ setInterval(() => {
       }
     })
     .catch(() => {
+      $('connection').textContent = 'Disconnected';
       observedGeneration = null;
       markEvidence();
       $('freshness').className = 'freshness error';
@@ -1522,4 +2161,121 @@ setInterval(() => {
       checkingFreshness = false;
     });
 }, 10_000);
+
+for (const [id, values] of [
+  ['theme', ['light', 'dark']],
+  ['density', ['compact', 'comfortable']],
+]) {
+  try {
+    const saved = localStorage.getItem(`rungs-${id}`);
+    if (values.includes(saved)) {
+      $(id).value = saved;
+      document.documentElement.dataset[id] = saved;
+    }
+  } catch {
+    /* Presentation still works without storage. */
+  }
+  $(id).onchange = () => {
+    document.documentElement.dataset[id] = $(id).value;
+    try {
+      localStorage.setItem(`rungs-${id}`, $(id).value);
+    } catch {
+      /* Keep the in-memory preference. */
+    }
+  };
+}
+let paletteFocus;
+function fillPalette() {
+  const query = $('palette-search').value.toLowerCase().trim();
+  const options = [
+    ...[
+      ['work', 'Work'],
+      ['gates', 'Gates'],
+      ['repository', 'Installation'],
+      ['diagnostics', 'Diagnostics'],
+    ].map(([view, label]) => ({
+      label,
+      detail: 'View',
+      open: () => navigate(view),
+    })),
+    ...(state.data?.work.items || []).map((doc) => ({
+      label: `${doc.id} · ${doc.title}`,
+      detail: doc.path,
+      open: () => openWork(doc),
+    })),
+    ...(state.data?.work.decisions || []).map((doc) => ({
+      label: `${doc.id} · ${doc.title}`,
+      detail: doc.path,
+      open: () => openWork(doc),
+    })),
+    ...(state.data?.gates.registry.value?.gates || []).map((gate) => ({
+      label: gate.id,
+      detail: `Gate · ${gate.executionSurface}`,
+      open: () => openGate(gate),
+    })),
+  ].filter((option) => `${option.label} ${option.detail}`.toLowerCase().includes(query));
+  replace(
+    $('palette-results'),
+    options.slice(0, 20).map((option) =>
+      btn([el('span', { text: option.label }), el('small', { text: option.detail })], () => {
+        $('palette').close();
+        option.open();
+      }),
+    ),
+    options.length > 20
+      ? el('p', {
+          class: 'muted subtle',
+          text: `Showing 20 of ${options.length}. Refine the search.`,
+        })
+      : null,
+    options.length ? null : empty('No matches', 'Search a view name, work id, title or gate.'),
+  );
+}
+function openPalette() {
+  paletteFocus = document.activeElement;
+  $('palette-search').value = '';
+  fillPalette();
+  if (!$('palette').open) $('palette').showModal();
+  $('palette-search').focus();
+}
+$('go-to').onclick = openPalette;
+$('palette-search').oninput = fillPalette;
+$('close-palette').onclick = () => $('palette').close();
+$('palette').addEventListener('close', () => {
+  if ($('detail').open) $('close-detail').focus({ preventScroll: true });
+  else if (paletteFocus?.isConnected) paletteFocus.focus({ preventScroll: true });
+});
+document.addEventListener('keydown', (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    openPalette();
+    return;
+  }
+  if (event.key === 'Escape') {
+    if ($('palette').open) {
+      event.preventDefault();
+      $('palette').close();
+    } else if ($('detail').open) {
+      event.preventDefault();
+      $('detail').close();
+    }
+    return;
+  }
+  if (
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.target.closest('input, select, textarea, [contenteditable]') ||
+    $('palette').open
+  )
+    return;
+  if (event.key === '/' && (!$('detail').open || wideEvidence.matches)) {
+    event.preventDefault();
+    $('search')?.focus();
+  }
+  if (event.key === '[' && $('detail').open) {
+    event.preventDefault();
+    backEvidence();
+  }
+});
 void refresh();
