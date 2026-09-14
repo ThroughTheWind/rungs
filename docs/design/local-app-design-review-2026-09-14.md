@@ -1,6 +1,6 @@
 # Local app design review — 2026-09-14
 
-Prepared under [WI-102](../backlog/items/WI-102-local-interface-design-brief.md). The accompanying
+Prepared under [WI-102](../backlog/archive/WI-102-local-interface-design-brief.md). The accompanying
 [Claude design prompt](local-app-claude-design-prompt.md) translates this review into a design task.
 These are improvement proposals; the [interface contract](local-interface.md) remains authoritative.
 
