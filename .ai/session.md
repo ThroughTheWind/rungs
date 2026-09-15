@@ -7,24 +7,25 @@ Keep it short. This document is read at the start of every session, and a long o
 
 ## Current objective
 
-No implementation is active. The local workbench now offers contextual prompt handoffs
-([WI-104](../docs/backlog/archive/WI-104-contextual-prompt-handoffs.md)) and an Agent setup view
-([WI-105](../docs/backlog/archive/WI-105-agent-setup-inspection.md)), both specified in the
-[interface contract](../docs/design/local-interface.md) and verified in the
-[dated evidence](../docs/design/local-interface-prompts-and-agent-setup-2026-09-14.md). They are
-ready for operator inspection. [WI-101](../docs/backlog/items/WI-101-operator-workflow-extensions.md)
-independently awaits a workflow-pilot decision; its draft plan is not implementation approval. The
-release/adoption work in [WI-064](../docs/backlog/items/WI-064-arena-lab-dogfood-bootstrap.md)
-remains independent: v0.5.0 is published, while the maintained Arena Lab pin still needs its own
-authorized item.
+No implementation is active. The spike [WI-101](../docs/backlog/archive/WI-101-operator-workflow-extensions.md)
+closed on 2026-09-15 with a [decision record](../docs/design/workflow-extensions-2026-09-15.md):
+two disposable harnesses under `spikes/WI-101/`, two proposals opened and awaiting decision —
+[WI-106](../docs/backlog/items/WI-106-declared-work-relationships.md) (declared relationships and
+explicit session references, the F-056 contract) and
+[WI-107](../docs/backlog/items/WI-107-validation-routing.md) (validation routing) — and four
+candidates rejected or deferred with reasons. The local workbench offers contextual prompt
+handoffs (WI-104) and an Agent setup view (WI-105) under the
+[interface contract](../docs/design/local-interface.md). The release/adoption work in
+[WI-064](../docs/backlog/items/WI-064-arena-lab-dogfood-bootstrap.md) remains independent: v0.5.0
+is published, while the maintained Arena Lab pin still needs its own authorized item.
 
 ## In progress
 
-The checkout is on `main`. `items/` holds WI-063, WI-064 and WI-101. F-056 remains the only open
-finding; the interface treats session prose as authored source, and WI-101 proposes the separate
-explicit-reference contract. The local interface is unreleased; `changelog.d/WI-100.md`,
+The checkout is on `main`. `items/` holds WI-063, WI-064, WI-106 and WI-107. F-056 and F-064 are the
+open findings; the interface treats session prose as authored source, and WI-106 proposes the
+explicit-reference contract that would let a gate close F-056. The local interface is unreleased; `changelog.d/WI-100.md`,
 `WI-103.md`, `WI-104.md` and `WI-105.md` await the next separately authorized release. Nothing has
-been pushed: local main is ahead of origin/main by the WI-102 to WI-105 commits.
+been pushed: local main is ahead of origin/main by the WI-102 to WI-105 commits, F-064 and WI-101.
 
 ## Resume from
 
@@ -36,8 +37,9 @@ Current-work status comes from item files, not this handoff's prose.
 
 ## Up next
 
-1. Decide WI-101's workflow pilots and register admission test. A proposal does not authorize
-   implementation; keep F-056 open until an explicit-reference contract is delivered and verified.
+1. Decide WI-106 and WI-107 from the WI-101 decision record. A proposal does not authorize
+   implementation; keep F-056 open until WI-106 ships a checker and a consumer session is observed.
+   Delete `spikes/WI-101/` once both are decided; the record and fixtures are the evidence.
 2. With authorization: a dedicated Arena Lab item that runs `node .ai/rungs.mjs upgrade --to 0.5.0`
    on a branch of the maintained checkout, commits the result and records what `upgrade` changed —
    the first real adoption of a released version, as WI-064 criterion 3 requires.
@@ -83,6 +85,10 @@ Current-work status comes from item files, not this handoff's prose.
 - Agent setup shows presence in the repository, never what a running agent loaded; ownership is
   what the record and detection say, rendering limitations are shown as found, and no procedure
   relationship, instruction precedence or enforcement is inferred from prose (WI-105).
+- Work relationships and session references are declared or nothing: no edge from `related`,
+  epic, branch or prose, no readiness score, custom statuses unsupported until declared; a matched
+  validation route never claims sufficiency and the handoff is a cumulative tier or the default
+  operation (WI-101). The harnesses under `spikes/` are disposable and ship nowhere.
 
 ## Working assumptions
 
@@ -94,12 +100,12 @@ Current-work status comes from item files, not this handoff's prose.
 
 ## Open questions
 
-- None blocking local inspection. Operator feedback on the prompts and the Agent setup view, WI-101
-  acceptance, a version cut and the Arena Lab adoption decision remain open.
+- None blocking local inspection. Operator feedback on the prompts and the Agent setup view, the
+  WI-106/WI-107 decisions, F-064, a version cut and the Arena Lab adoption decision remain open.
 
 ## Archive
 
-Latest closeout: [prompt handoffs and agent setup inspection](archive/2026-09-14_session-08_prompt-handoffs-and-agent-setup-and-operator-inspection.md).
+Latest closeout: [workflow extensions spike and proposals](archive/2026-09-15_session-09_workflow-extensions-spike-and-proposal-decisions.md).
 
 <!-- rungs:begin session-archive -->
 <!-- Generated by `rungs render` from .ai/archive/. The link above is relative and assumes

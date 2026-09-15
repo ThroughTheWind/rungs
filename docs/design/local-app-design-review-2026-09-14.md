@@ -57,7 +57,7 @@ are design judgments, not engine severity or newly discovered security defects.
 ## What belongs in a later contract
 
 - **Dependencies, active-session references and changed-path validation routing:** owned by the
-  proposed [WI-101](../backlog/items/WI-101-operator-workflow-extensions.md) pilots. Current `related`,
+  proposed [WI-101](../backlog/archive/WI-101-operator-workflow-extensions.md) pilots. Current `related`,
   parent/child and prose citations support an evidence navigator, not a dependency scheduler.
 - **Work/finding editing, lifecycle transitions and module apply:** deliberate authoring/mutation
   expansion. They need a write contract and conflict handling, not merely buttons in a mockup.

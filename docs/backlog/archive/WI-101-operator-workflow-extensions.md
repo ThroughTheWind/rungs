@@ -115,7 +115,7 @@ adds no consumer enforcement. Every eventual rule must declare gated or review-o
   default consumer schema or shipped behaviour change.
 - Existing pattern definitions and extracted evidence remain canonical. Amend a catalogue entry
   only for a demonstrated correction, not to relabel a designed pilot as extraction.
-- [WI-063](WI-063-external-module-roots.md) owns persistent local external-module resolution.
+- [WI-063](../items/WI-063-external-module-roots.md) owns persistent local external-module resolution.
   Designed pack candidates can be specified/tested as fixtures here, but distribution waits for
   that seam; this item creates no registry, loader, marketplace or extension installation path.
 - No UI-specific record types. Accepted later contracts can feed WI-100's shared inspection layer
@@ -163,7 +163,7 @@ adds no consumer enforcement. Every eventual rule must declare gated or review-o
 
 ### Out of scope
 
-The [WI-100](../archive/WI-100-local-operator-interface.md) interface, UI authoring, production implementations
+The [WI-100](WI-100-local-operator-interface.md) interface, UI authoring, production implementations
 of either pilot, external module infrastructure (WI-063), a generic registry engine, stack-specific
 service inventories, tracker synchronization, cloud collection, workflow scoring, agent orchestration
 and automatic scheduling. No new bundled module or additional pilot is included. Potential future

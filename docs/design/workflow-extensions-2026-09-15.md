@@ -1,6 +1,6 @@
 # Operator workflow extensions — decision record, 2026-09-15
 
-Evidence and dispositions for [WI-101](../backlog/items/WI-101-operator-workflow-extensions.md),
+Evidence and dispositions for [WI-101](../backlog/archive/WI-101-operator-workflow-extensions.md),
 accepted 2026-09-15. Six candidate extensions were assessed; two were prototyped as disposable
 harnesses under [`spikes/WI-101/`](../../spikes/WI-101/) with fixtures in
 [`test/wi-101-pilots.test.js`](../../test/wi-101-pilots.test.js). Every number below names its

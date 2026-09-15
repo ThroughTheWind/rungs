@@ -13,7 +13,7 @@ children: []
 
 ## Proposal (rationale)
 
-[WI-101](WI-101-operator-workflow-extensions.md)'s Pilot B showed that one `[[route]]`
+[WI-101](../archive/WI-101-operator-workflow-extensions.md)'s Pilot B showed that one `[[route]]`
 declaration mapping path patterns to registered gate ids can produce both the instruction matrix
 the shipped `AGENTS.md` template leaves blank and a read-only explanation of which gates guard a
 set of changed paths, with uncovered paths, unrouted gates, missing ids, hooks and explain-only

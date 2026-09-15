@@ -13,7 +13,7 @@ children: []
 
 ## Proposal (rationale)
 
-[WI-101](WI-101-operator-workflow-extensions.md)'s Pilot A showed, on fixtures and on this
+[WI-101](../archive/WI-101-operator-workflow-extensions.md)'s Pilot A showed, on fixtures and on this
 repository, that one optional frontmatter field (`depends_on`) and one optional declared line in
 the session document (`active-items:`) can be explained mechanically without inferring anything
 from `related`, epic membership, branch names or prose: satisfied, unsatisfied, terminal,
