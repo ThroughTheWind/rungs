@@ -2,10 +2,10 @@
 id: WI-101
 title: Validate operator workflow extensions and register admission criteria
 type: spike
-status: proposed
-branch:
+status: done
+branch: spike/WI-101-operator-workflow-extensions
 created: 2026-09-13
-updated: 2026-09-13
+updated: 2026-09-15
 related: [WI-100, WI-063, ADR-0003, ADR-0005, ADR-0008, ADR-0011]
 epic:
 children: []
@@ -27,10 +27,12 @@ of independent adoption. Baseline freshness is recorded in the
 
 ## Decision
 
-Awaiting acceptance. The user requested a subsequent improvement work item on 2026-09-13. This is
-a finite spike because the correct record boundaries and maintenance burden need testing before
-a bundled feature or extension is promised. Creation of this plan authorizes neither pilot
-execution nor shipping new modules.
+Accepted 2026-09-15 by the operator ("accept it and proceed"), after the inspector's own prompt
+for this item was answered with a status check rather than implementation. The user had requested
+a subsequent improvement work item on 2026-09-13. This is a finite spike because the correct
+record boundaries and maintenance burden need testing before a bundled feature or extension is
+promised. Acceptance authorizes the two pilots as disposable prototypes and the decision table;
+it does not authorize shipping a module, a consumer schema or a gate.
 
 ## Plan
 
@@ -170,10 +172,47 @@ is implicitly deferred as a delivery obligation.
 
 ## Execution
 
-Not started. The candidate assessment and this proposed plan were prepared on 2026-09-13. No pilot,
-new register, module or consumer gate has been implemented by creating this item.
+Branched `spike/WI-101-operator-workflow-extensions` from local main 02eb1ce on 2026-09-15; origin/main
+6c9277a, not pushed. The candidate assessment and the plan were prepared on 2026-09-13.
+
+- Both pilots are disposable harnesses under `spikes/WI-101/` (`relationships.mjs`, `routing.mjs`,
+  `scenarios.mjs`, one declaration fixture for this repository) with positive and negative fixtures
+  in `test/wi-101-pilots.test.js`. `package.json` `files` excludes `spikes/`; nothing ships.
+- Pilot B reuses the CLI's own `loadRegistry`, `runnerGate`, `tierSelects` and `globToRegExp`
+  read-only; Pilot A reuses the inspector's record shape through `inspectSnapshot`.
+- Deviation: the tentative session reference is a declared `active-items:` line rather than
+  frontmatter, because the `session` module's sections gate parses headings and the file has no
+  frontmatter; a line is explicit, visible and cheap. Recorded as the design to test, not a promise.
+- Deviation: Pilot B also reports `unroutedGates` (runner gates no route names), which the plan
+  did not ask for; walking the maintenance loop showed it is the only way a declaration's gap
+  becomes visible when a gate is added.
+- Harness defect found and fixed during the scenarios: an empty match handed off `check fast`
+  because any tier covers the empty set; the fixture now asserts the default operation.
+- The two implementation proposals are WI-106 and WI-107, both `proposed`; the other four
+  candidates are rejected or deferred with reasons in the decision record.
 
 ## Review
 
-Pilot acceptance has not been run. Initial scope review used the current source, the extracted
-catalogue and F-056; the subsequent execution must produce the evidence required above.
+Reviewed 2026-09-15 against each acceptance criterion; evidence in the
+[decision record](../../design/workflow-extensions-2026-09-15.md).
+
+1. The dated table covers all six candidates with home, owner/trigger and the mechanical-versus-
+   judgment boundary; benefits that were not measured are stated as my judgment, not adoption.
+2. Pilot A fixtures cover current and archived resolution, absent metadata, missing ids, duplicate
+   and self edges, cycles, done/rejected/deferred/unknown statuses and a declared custom class.
+   F-056 is reproduced through an explicit line on the historical session text and the undeclared
+   prose form is listed without a verdict; no `ready`/`approved` state exists in the output.
+3. Pilot B fixtures cover matched/unmatched/overlapping, renamed/deleted/untracked, a missing id,
+   a hook, an explain-only detector, a declared gate with no command field and an undeclared tier;
+   one declaration renders both matrix and explanation, and one edit changes both; the handoff is a
+   declared cumulative tier with its additional gates disclosed, or the default operation. No
+   repository-owned command ran; Git was read with `--name-status` and `status --porcelain` only.
+4. Two scenarios per pilot were walked on this repository with counted steps and recorded limits,
+   including what each harness could not do (A1 needs the declared line; B1 cannot run narrower
+   than the whole registry here). Counts are mine, not operator measurements.
+5. Each new-register candidate has two named real records or an explicit absence (zero live
+   exemption markers, measured), and a rejection, deferral with trigger, or existing home.
+6. All six candidates have a disposition; exactly two proposals were opened, both `proposed`;
+   F-056 stays open. Fixtures: 7 passed. `node src/cli.ts check`: 32 passed. No consumer file,
+   default module set, CLI dispatch or runtime dependency changed. Full `npm test` on the branch:
+   199 tests, 196 passed, 3 existing platform skips, 0 failed (298 s).

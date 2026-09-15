@@ -4,6 +4,7 @@ What the CLI is, and how it is specified.
 
 | Document | Status |
 | --- | --- |
+| [`workflow-extensions-2026-09-15.md`](workflow-extensions-2026-09-15.md) | **WI-101 decision record, 2026-09-15.** Six operator workflow extension candidates: two prototyped as disposable harnesses with fixtures and measured scenarios, four put through the register admission test; two bounded proposals opened, none accepted |
 | [`local-interface-prompts-and-agent-setup-2026-09-14.md`](local-interface-prompts-and-agent-setup-2026-09-14.md) | **WI-104 / WI-105 evidence.** Contextual prompt handoffs and the Agent setup view: what was checked, measured cost, and the limits of an agent walkthrough |
 | [`local-interface-design-system-2026-09-14.md`](local-interface-design-system-2026-09-14.md) | **WI-103 integration evidence.** Supplied workbench design, offline assets, navigation, rendered checks and measured costs |
 | [`local-app-claude-design-prompt.md`](local-app-claude-design-prompt.md) | **Prepared 2026-09-14 under [WI-102](../backlog/archive/WI-102-local-interface-design-brief.md).** Self-contained Claude design brief: operator flows, synthetic data, states, visual direction, constraints and handoff deliverables; design proposals, not implementation authority |

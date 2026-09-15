@@ -1,0 +1,42 @@
+# WI-101 Pilot B — a routing declaration for THIS repository, written for the scenarios only.
+# Each gate id must exist in .ai/gates.toml; the harness reports the ones that do not. This file is
+# a design fixture: nothing reads it except spikes/WI-101/scenarios.mjs and the pilot tests.
+
+[[route]]
+paths = ["docs/backlog/**/*.md"]
+gates = ["backlog-ids", "backlog-stale-blocker", "backlog-merged-status", "backlog-board-reconciled", "findings-ids", "findings-disposition-has-reason", "gates-links-resolve"]
+note  = "Work records, board and findings register."
+
+[[route]]
+paths = ["docs/decisions/**/*.md"]
+gates = ["adr-index-current", "adr-sections-present", "adr-required-fields", "gates-links-resolve"]
+
+[[route]]
+paths = [".ai/session.md", ".ai/archive/**/*.md"]
+gates = ["session-sections-present", "session-archive-named", "gates-links-resolve"]
+
+[[route]]
+paths = [".claude/skills/**/SKILL.md"]
+gates = ["skills-spec-pure", "skills-description-routes", "skills-names-neighbours"]
+
+[[route]]
+paths = ["AGENTS.md", "CLAUDE.md", ".ai/rules/**/*.md", ".claude/rules/**/*.md"]
+gates = ["instructions-core-size", "instructions-render-current", "instructions-repo-map-current", "instructions-stale-commands", "instructions-shell-backticks", "instructions-imperatives", "gates-rules-declare-enforcement"]
+note  = "The hook and the census are named so the harness shows what check does not run."
+
+[[route]]
+paths = ["src/**", "package.json", "scripts/**"]
+gates = ["docs-version-claims", "module-commands-exist", "release-changelog-fragment", "release-version-consistent", "release-fragment-current"]
+
+[[route]]
+paths = ["test/**"]
+gates = ["tests-guard-large-equality"]
+
+[[route]]
+paths = ["site/**"]
+gates = ["site-vendored-unedited", "site-claims-current", "site-transcripts-real", "release-version-consistent"]
+
+[[route]]
+paths = ["modules/**"]
+gates = ["gates-paths-exist", "gates-frontmatter-valid", "module-commands-exist", "gates-self-tests-pass"]
+note  = "gates-self-tests-pass is a deliberate wrong id: the real gate is named differently, and the harness must say so."
