@@ -3,14 +3,14 @@
 The board. One row per live work item, grouped by status. Items live in
 [`items/`](items/); finished work moves to [`archive/`](archive/).
 
-<!-- NEXT-ID: WI-106 -->
+<!-- NEXT-ID: WI-108 -->
 <!-- Claim from this marker and bump it on your own branch. `rungs check` refuses a duplicate. -->
 
 ## In progress
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| — | | | |
+| [WI-101](items/WI-101-operator-workflow-extensions.md) | Validate operator workflow extensions and register admission criteria | spike | `spike/WI-101-operator-workflow-extensions` |
 
 ## Review
 
@@ -34,8 +34,10 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type |
 | --- | --- | --- |
+| [WI-106](items/WI-106-declared-work-relationships.md) | Declared work relationships and explicit session references | feature |
+| [WI-107](items/WI-107-validation-routing.md) | Validation routing from one declaration | feature |
 | [WI-063](items/WI-063-external-module-roots.md) | Resolve modules from roots outside the package, and record where each installed module came from | feature |
-| [WI-101](items/WI-101-operator-workflow-extensions.md) | Validate operator workflow extensions and register admission criteria | spike |
+
 
 [WI-085](archive/WI-085-existing-promises-remediation.md), accepted and completed 2026-09-06 — **the
 programme that completed what the tool already claimed.** [WI-084](archive/WI-084-tool-evaluation.md) found six
