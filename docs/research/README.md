@@ -19,6 +19,7 @@ and share one [`pattern-catalog.md`](pattern-catalog.md).
 | [`follow-on/README.md`](follow-on/README.md) | Follow-on corpus: shared comparison spine · product/evaluation/protocol methods · eight-subject index |
 | [`synthesis.md`](synthesis.md) | The learning curve · convergences · divergences · **the 8 failure modes** · the maturity ladder · what nobody solved |
 | [`pattern-catalog.md`](pattern-catalog.md) | Canonical definition of every pattern, with source, rung, and target module. **The input to Phase 4** |
+| [`small-team-ai-pain-points-2026-09-16.md`](small-team-ai-pain-points-2026-09-16.md) | Outside evidence, read 2026-09-16: what developers working alone or in small teams report going wrong with AI assistants (surveys, a randomized trial, telemetry, code-quality measurements), consolidated into eight pain points and mapped to the module set with reduces / partly / no verdicts and the cost of each. **Assessment only; authorizes nothing** |
 | [`harness-landscape.md`](harness-landscape.md) | Phase 3 addendum: what each harness actually reads, measured 2026-08-14. **The four primitives**, and what changed under the source repos |
 
 Reading only the workflow corpus: `synthesis.md` then `pattern-catalog.md`. Reading only the public
