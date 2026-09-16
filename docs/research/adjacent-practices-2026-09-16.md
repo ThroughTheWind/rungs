@@ -1,6 +1,6 @@
 # Adjacent and experimental practices around AI-assisted development — 2026-09-16
 
-> Research for [WI-109](../backlog/items/WI-109-adjacent-practices.md), widening
+> Research for [WI-109](../backlog/archive/WI-109-adjacent-practices.md), widening
 > [`small-team-ai-pain-points-2026-09-16.md`](small-team-ai-pain-points-2026-09-16.md) to the
 > practices, standards and tools that sit next to what rungs installs. Web sources read
 > 2026-09-16; every figure names its source and date; vendors and project READMEs are named as
