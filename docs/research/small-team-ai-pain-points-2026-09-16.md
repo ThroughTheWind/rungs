@@ -1,6 +1,6 @@
 # Small-team AI-assisted development: documented pain points against the module set — 2026-09-16
 
-> Research for [WI-108](../backlog/items/WI-108-small-team-ai-pain-points.md). Web sources read
+> Research for [WI-108](../backlog/archive/WI-108-small-team-ai-pain-points.md). Web sources read
 > 2026-09-16; every figure names its source and the source's own date. Where a source is a vendor
 > or a marketing blog, that is said. Where I judge, it is first person and marked as opinion. This
 > document assesses; it authorizes no module, gate or item.
