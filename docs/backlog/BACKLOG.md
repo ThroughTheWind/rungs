@@ -3,14 +3,14 @@
 The board. One row per live work item, grouped by status. Items live in
 [`items/`](items/); finished work moves to [`archive/`](archive/).
 
-<!-- NEXT-ID: WI-109 -->
+<!-- NEXT-ID: WI-110 -->
 <!-- Claim from this marker and bump it on your own branch. `rungs check` refuses a duplicate. -->
 
 ## In progress
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| — | | | |
+| [WI-109](items/WI-109-adjacent-practices.md) | Research: adjacent and experimental practices around AI-assisted development | spike | `research/WI-109-adjacent-practices` |
 
 ## Review
 
