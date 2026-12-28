@@ -129,6 +129,8 @@ during authoring: `ids-unique` and `generated-current` were listed here but are 
 - **cost:** near-zero to run; the runner is invoked as `npx @rungs/cli check`
 - **implements:** `structural-gates` `gate-self-test` `read-the-negation` `reasoned-exemption`
   `computed-claims` `generate-derivable` `enforcement-declaration` `ageing-signal` `tool-level-hook`
+- **proposed, not accepted:** run context, evidence report, command time limits and control review —
+  [`evidence-layer.md`](evidence-layer.md) §5 says which module would own each
 - **provenance:** `rift-forge` — 42 `check:` gates with 27 self-tests, and 82 registry entries with
   hand-typed durations that motivated the ledger
 

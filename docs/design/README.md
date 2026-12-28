@@ -4,6 +4,8 @@ What the CLI is, and how it is specified.
 
 | Document | Status |
 | --- | --- |
+| [`evidence-layer.md`](evidence-layer.md) | **Proposed 2026-12-28 for [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md); not accepted.** Requirements `EVO-###`, architecture, data model, trust boundaries and compatibility for recording and using gate evidence |
+| [`evidence-evolution-2026-12-27.md`](evidence-evolution-2026-12-27.md) | **Assessed 2026-12-27 for [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md).** What the ledger and history show, a verdict per candidate capability, what was rejected and what would reopen it. Recommendations, not approval |
 | [`workflow-extensions-2026-09-15.md`](workflow-extensions-2026-09-15.md) | **WI-101 decision record, 2026-09-15.** Six operator workflow extension candidates: two prototyped as disposable harnesses with fixtures and measured scenarios, four put through the register admission test; two bounded proposals opened, none accepted |
 | [`local-interface-prompts-and-agent-setup-2026-09-14.md`](local-interface-prompts-and-agent-setup-2026-09-14.md) | **WI-104 / WI-105 evidence.** Contextual prompt handoffs and the Agent setup view: what was checked, measured cost, and the limits of an agent walkthrough |
 | [`local-interface-design-system-2026-09-14.md`](local-interface-design-system-2026-09-14.md) | **WI-103 integration evidence.** Supplied workbench design, offline assets, navigation, rendered checks and measured costs |
