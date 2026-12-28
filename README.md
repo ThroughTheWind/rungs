@@ -130,9 +130,10 @@ reported as diverged and left alone.
 | `rungs init [path] [profile]` | Scaffold — `minimal` · `tracked` · `disciplined` · `hardened` · `fleet` |
 | `rungs doctor [path]` | What does this repo already have? Works on repos that never installed anything |
 | `rungs doctor --explain` | Also run the detectors over what it found — evidence rows, never a score |
+| `rungs doctor --evidence` | What each gate cost and how often it fired in this checkout, with sample sizes — facts, never a score |
 | `rungs ui [path]` | Open the foreground local inspector for installation, work, gates and diagnostics |
 | `rungs add <module…>` | Install one module, resolving dependencies and adopting what exists |
-| `rungs check [path]` | Run the gates, record the ledger |
+| `rungs check [path] [tier]` | Run every tier, or one tier and those below it, and record the ledger |
 | `rungs hook <gate-id>` | Evaluate a lifecycle hook against the harness payload on stdin; exit 2 blocks the tool call |
 | `rungs render [path]` | Re-emit path-scoped rules for each harness |
 | `rungs upgrade [path]` | Move to newer module versions, never touching what you edited |

@@ -15,7 +15,7 @@
  * Neither side can silently drift the way a hand-kept list would — which is the
  * failure this exists to catch, one level up.
  *
- * Four things are checked, and the second through fourth were added after the first
+ * Five things are checked, and the second through fourth were added after the first
  * version missed a live defect:
  *
  *   1. **Commands.** In `.md`/`.toml`, code-span mentions only — prose says
@@ -32,8 +32,9 @@
  *   4. **Consumer pinning.** A command emitted into a consumer must go through
  *      `.ai/rungs.mjs`; a bare/global command silently bypasses the exact version
  *      that repository reviewed.
+ *   5. **What plain `check` runs.** It runs every tier, so text about the fast tier names one.
  *
- * What it still cannot see: a claim about *behaviour* of a command that does
+ * What it still cannot see: any other claim about the *behaviour* of a command that does
  * exist. F-029 is exactly that, and this gate is no help with it.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -96,6 +97,17 @@ function walk(dir) {
 
 let spans = 0;
 
+/** The table row, or the sentence of a wrapped paragraph, that holds `index`. */
+function sentenceAround(text, index) {
+  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
+  const lineEnd = text.indexOf('\n', index);
+  const line = text.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+  if (line.trimStart().startsWith('|')) return line;
+  const before = text.slice(0, index).split(/\n\s*\n|[.!?](?=\s)/).at(-1);
+  const after = text.slice(index).split(/\n\s*\n|[.!?](?=\s)/)[0];
+  return `${before}${after}`.replace(/\s+/g, ' ');
+}
+
 for (const file of walk(join(root, 'modules'))) {
   const text = readFileSync(file, 'utf8');
   const rel = relative(root, file).replace(/\\/g, '/');
@@ -129,6 +141,13 @@ for (const file of walk(join(root, 'modules'))) {
 
     if (emittedToConsumer && !viaLauncher) {
       problems.push(`${rel}:${line}: \`rungs ${cmd}\` bypasses the consumer's pinned .ai/rungs.mjs launcher`);
+    }
+
+    // Plain `check` runs every tier. A shipped table called it "the fast tier" and told agents to
+    // run it constantly, which cost one consumer minutes per run (F-067). A sentence or table row
+    // that speaks of the fast tier has to name a tier in the command it gives.
+    if (prose && cmd === 'check' && !rest.trim() && /\bfast tier\b/i.test(sentenceAround(text, m.index))) {
+      problems.push(`${rel}:${line}: plain \`check\` runs every tier; name the tier (\`check fast\`) where the text means the fast one`);
     }
 
     if (!commands.has(cmd)) {

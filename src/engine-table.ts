@@ -47,7 +47,16 @@ export function selectEngineTable(raw: any, engine: string, gateId: string): any
   }
 
   const key = ENGINE_TABLE_KEYS[engine];
-  if (key === WHOLE_TABLE) return raw;
+  if (key === WHOLE_TABLE) {
+    // Two rules live in one id table. `[stale_blocker]` names the gate that owns it, so that gate
+    // evaluates only the blocker rule and every other gate only its ids. Without a named owner
+    // (a table frozen by an earlier eject) the gate keeps evaluating both, as it did before.
+    const blocker = raw?.stale_blocker;
+    if (!blocker?.id) return raw;
+    if (entryMatches(blocker, gateId)) return { ...raw, rule: 'stale-blocker' };
+    const { stale_blocker: _owned, ...ids } = raw;
+    return ids;
+  }
   if (!raw || typeof raw !== 'object' || !(key in raw)) {
     throw new Error(`gate '${gateId}' requires table section '${key}' for engine '${engine}'`);
   }

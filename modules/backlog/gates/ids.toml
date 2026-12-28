@@ -26,6 +26,7 @@ extensions = [".md", ".toml"]
 # voice. `until` and `once … lands` were dropped, and past tense is a record rather than a claim.
 
 [stale_blocker]
+id      = "backlog-stale-blocker"   # the gate that owns this rule; `backlog-ids` never evaluates it
 phrases = [
   "blocked on",
   "blocked by",
