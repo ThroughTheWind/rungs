@@ -6,6 +6,7 @@ import { detect, scanRepo } from './detect.ts';
 import { addModule, adoptableGates, blockedByConflict, blockedByParadigm, clearJournal, INSTALL_JOURNAL, moduleEmissionCandidates, plannedFiles, preflightModuleEmissions, prospectiveRuleEmissions, readJournal, type ConflictBlock, registerGates, resolveInstallOrder, writeInstallRecord, writeJournal } from './add.ts';
 import { preflightRender, render, writeReport, type Harness } from './render.ts';
 import { resolveParams } from './substitute.ts';
+import { collectEvidence, MIN_PERCENTILE_RUNS, MIN_RUNS } from './evidence.ts';
 import { checkCommand, type GateRun, ledgerBudget, ledgerQuestions, loadRegistry, runGates } from './check.ts';
 import { applyUpgrade, eject, EJECTED_RETAINED, EjectRefusal, planUpgrade, PROFILES, readRecord, setupGit } from './lifecycle.ts';
 import { c } from './ansi.ts';
@@ -812,7 +813,8 @@ function reportLedger(root: string, installed = false) {
     }
     console.log(c.dim('\n    These are questions, not verdicts. The ledger records whether a gate ran'));
     console.log(c.dim('    and whether it fired — never whether it is valuable. Gates invoked'));
-    console.log(c.dim('    directly, and CI runs, are not counted.\n'));
+    console.log(c.dim('    directly, and runs in CI or any other checkout, are not counted.'));
+    console.log(`    ${c.cyan('rungs doctor --evidence')} ${c.dim('— cost, firing and sample size for every gate')}\n`);
   }
   if (installed) reportBudget(root);
 }
@@ -853,6 +855,90 @@ function reportBudget(root: string) {
       if (b.unreadable) console.log(c.dim(`    ${b.unreadable} ledger row(s) predate the run/tier fields or do not parse, and are not counted.`));
       console.log();
   }
+}
+
+/**
+ * EVO-201 to EVO-205. The ledger's facts, each with its sample size, and what the
+ * record cannot say. Read-only and pull-only. Sorted by recorded time because the
+ * first question is where time went; that order is not a ranking of worth, and
+ * there is no score, grade or suggestion to remove anything (ADR-0005 Tier C).
+ */
+function cmdEvidence(root: string) {
+  console.log(c.bold(`\nrungs doctor --evidence — ${root}\n`));
+  let e;
+  try {
+    e = collectEvidence(root);
+  } catch (error: any) {
+    console.log(c.red(`  the evidence could not be read: ${error?.message ?? error}\n`));
+    return 1;
+  }
+  const count = (n: number, noun: string) => `${n.toLocaleString('en-US')} ${noun}${n === 1 ? '' : 's'}`;
+  const ms = (n: number | null) => (n === null ? '—' : n.toLocaleString('en-US'));
+  const day = (s: string | null) => (s ? s.slice(0, 10) : '—');
+
+  if (e.state !== 'report') {
+    console.log(
+      e.state === 'disabled'
+        ? '  The ledger is off (runner.ledger = false), so there is nothing to report on cost or firing.\n'
+        : '  No ledger in this checkout yet. `rungs check` starts one.\n',
+    );
+  } else if (!e.rows) {
+    console.log(`  The ledger holds no readable gate rows (${count(e.unreadable, 'unreadable row')}).\n`);
+  } else {
+    console.log(`  ${count(e.rows, 'gate result')} from ${day(e.first)} to ${day(e.last)}\n`);
+    const enough = e.gates.filter((g) => g.runs >= MIN_RUNS);
+    const few = e.gates.filter((g) => g.runs < MIN_RUNS);
+    if (enough.length) {
+      const width = Math.max(4, ...enough.map((g) => g.id.length)) + 1;
+      const row = (cells: string[]) =>
+        `  ${cells[0].padEnd(width)}${cells.slice(1).map((x, i) => x.padStart([7, 7, 9, 12, 9, 9, 11, 8][i])).join('')}`;
+      console.log(c.dim(row(['gate', 'runs', 'fired', 'not run', 'last fired', 'p50 ms', 'p90 ms', 'max ms', 'time'])));
+      for (const g of enough) {
+        console.log(
+          row([
+            g.id,
+            g.runs.toLocaleString('en-US'),
+            String(g.fired),
+            String(g.couldNotRun),
+            day(g.lastFired),
+            ms(g.medianMs),
+            ms(g.p90Ms),
+            ms(g.maxMs),
+            `${(g.share * 100).toFixed(1)}%`,
+          ]) + (g.registered ? '' : c.dim('  no longer registered')),
+        );
+      }
+      console.log();
+      if (enough.some((g) => g.medianMs === null)) {
+        console.log(c.dim(`  — p50 and p90 are withheld below ${MIN_PERCENTILE_RUNS} runs.`));
+      }
+    }
+    if (few.length) console.log(`  Too few runs to describe (under ${MIN_RUNS}): ${few.map((g) => g.id).join(', ')}`);
+    if (e.registeredWithoutRuns.length) console.log(`  Registered, with no recorded run: ${e.registeredWithoutRuns.join(', ')}`);
+    if (few.length || e.registeredWithoutRuns.length || enough.some((g) => g.medianMs === null)) console.log();
+  }
+
+  if (e.identical.length) {
+    console.log(c.bold('  Gates that perform the same check\n'));
+    for (const ids of e.identical) console.log(`  ${ids.join(' = ')}`);
+    console.log(c.dim('  Same engine and same rules, or the same command. Is each one there for a reason?\n'));
+  }
+
+  console.log(c.bold('  What this does not show\n'));
+  if (e.state === 'report') {
+    console.log(
+      c.dim(
+        `  · ${count(e.identifiableRuns, 'identifiable run')}, ${e.runsWithContext} with context: ` +
+          `${count(e.revisions, 'revision')}, ${e.modifiedTreeRuns} with uncommitted files, ${e.ciRuns} in CI.`,
+      ),
+    );
+    if (e.rowsWithoutRunId) console.log(c.dim(`  · ${count(e.rowsWithoutRunId, 'older row')} cannot be tied to a run.`));
+    if (e.unreadable) console.log(c.dim(`  · ${count(e.unreadable, 'row')} could not be read and are not counted.`));
+  }
+  console.log(c.dim('  · Runs in CI, cloud sessions, other worktrees and other machines are absent.'));
+  console.log(c.dim('  · A gate that never fired may be guarding well, or matching nothing. The record cannot tell.'));
+  console.log(c.dim('  · A command that could not start is counted as fired: the runner does not separate them yet.\n'));
+  return 0;
 }
 
 function cmdBacklogArchive(root: string, dryRun: boolean) {
@@ -1157,6 +1243,10 @@ switch (cmd) {
   case 'modules':
     process.exit(cmdModules(flags.has('--params')));
   case 'doctor':
+    if (flags.has('--evidence')) {
+      const code = cmdEvidence(resolve(args[0] ?? process.cwd()));
+      if (!flags.has('--explain')) process.exit(code);
+    }
     process.exit(cmdDoctor(args[0] ?? process.cwd(), flags.has('--explain')));
   case 'backlog': {
     if (args[0] !== 'archive') {

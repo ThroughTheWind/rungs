@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fixture, item, registry, request, finished, until } from './ui-helpers.js';
 import { inspectUiFonts } from './ui-assets.js';
+import { inspectSnapshot } from '../src/ui/inspect.ts';
 
 async function serving(t, f, options = {}) {
   const ui = await startUi({ root: f.root, ...options });
@@ -148,6 +149,13 @@ test('UI check plans are single-use, current, explicit and disabled in read-only
   assert.equal(f.read('executed'), 'yes');
   assert.equal((await request(ui, '/api/jobs', { planId: plan.id })).status, 409);
   assert.ok(f.read('.ai/.gate-ledger.jsonl').includes('fixture-command'));
+  const recorded = f.read('.ai/.gate-ledger.jsonl').trim().split('\n').map((line) => JSON.parse(line));
+  const contexts = recorded.filter((row) => row.kind === 'run');
+  assert.equal(contexts.length, 1, 'a check from the interface records its context once (EVO-101)');
+  assert.equal(contexts[0].surface, 'ui');
+  assert.equal(contexts[0].requested, 'all');
+  assert.equal(contexts[0].run, recorded.find((row) => row.id === 'fixture-command').run);
+  assert.equal(inspectSnapshot(f.root).gates.ledger.state, 'ok', 'and the inspector reads that row without a complaint');
   const ro = await serving(t, f, { readOnly: true });
   const blocked = (await request(ro, '/api/check-plan', {})).value;
   assert.equal(blocked.allowed, false);

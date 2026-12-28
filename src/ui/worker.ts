@@ -1,6 +1,7 @@
 import { realpathSync } from 'node:fs';
 import { modulesRoot } from '../ejected.ts';
-import { appendLedger, runGatesObserved } from '../check.ts';
+import { appendLedger, loadRegistry, runGatesObserved } from '../check.ts';
+import { runRow, treeState } from '../evidence.ts';
 import { inspectCheckPlan, inspectDiagnostics, inspectPreview, inspectSnapshot } from './inspect.ts';
 import { errorText, fingerprint, LIMITS, sourceLinks, sourceText } from './read.ts';
 
@@ -56,6 +57,8 @@ process.once('message', async (message: any) => {
         if (!plan.allowed) throw new Error(plan.reasons.join(' '));
         if (plan.generation !== message.generation)
           throw new Error('Repository changed after the displayed plan. Refresh the plan before running.');
+        const recording = loadRegistry(root).runner.ledger !== false;
+        const tree = recording ? treeState(root) : null;
         const started = new Date().toISOString();
         const runs = await runGatesObserved(root, message.tier ?? undefined, {
           start: (gate) => event({ kind: 'start', gate: gate.id }),
@@ -63,7 +66,20 @@ process.once('message', async (message: any) => {
           output: (gate, stream, text) => event({ kind: 'output', gate, stream, text }),
           limit: (message) => event({ kind: 'limit', message }),
         });
-        if (runs.length) appendLedger(root, runs, started.slice(0, 10), started);
+        if (runs.length && tree)
+          appendLedger(
+            root,
+            runs,
+            started.slice(0, 10),
+            started,
+            runRow({
+              run: started,
+              ms: Date.now() - Date.parse(started),
+              requested: message.tier ?? undefined,
+              gates: runs.length,
+              surface: 'ui',
+            }, tree),
+          );
         const after = fingerprint(root, modulesRoot());
         value = {
           runs,

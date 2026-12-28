@@ -66,6 +66,11 @@ function rungsFacts(): Record<string, unknown> {
   return { version: JSON.parse(readFileSync(packageJson, 'utf8')).version };
 }
 
+/** The version of the running artifact, from the same source templates use. */
+export function rungsVersion(): string {
+  return String(rungsFacts().version);
+}
+
 /**
  * Defaults from every manifest, with explicit overrides applied on top.
  *

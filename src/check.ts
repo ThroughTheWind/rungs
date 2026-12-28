@@ -9,6 +9,7 @@ import { loadAllModules } from './manifest.ts';
 import { selectEngineTable } from './engine-table.ts';
 import { frozenTableName, frozenTablesDir, isEjectedCommand, modulesRoot } from './ejected.ts';
 import { c } from './ansi.ts';
+import { runRow, treeState, type RunRow } from './evidence.ts';
 
 export type Status = 'pass' | 'fail' | 'unimplemented' | 'error';
 
@@ -383,8 +384,19 @@ export function installedParams(repoRoot: string): Params {
  * be told apart and a tier's cost could not be summed — which is why nothing had
  * ever read `fast_budget_ms` (F-055, WI-088). `run` is one timestamp shared by
  * every row of a run; `tier` is the gate's own.
+ *
+ * `context` is the one row describing the run itself (ADR-0012, EVO-101). It goes
+ * out in the same append, so a run cannot be half described. Recording is an
+ * observation: a ledger that cannot be written warns and never changes what a
+ * check found (EVO-105).
  */
-export function appendLedger(repoRoot: string, runs: GateRun[], stamp: string, run = new Date().toISOString()) {
+export function appendLedger(
+  repoRoot: string,
+  runs: GateRun[],
+  stamp: string,
+  run = new Date().toISOString(),
+  context?: RunRow,
+) {
   const { runner } = loadRegistry(repoRoot);
   if (runner.ledger === false) return;
   const path = join(repoRoot, '.ai', '.gate-ledger.jsonl');
@@ -393,7 +405,11 @@ export function appendLedger(repoRoot: string, runs: GateRun[], stamp: string, r
       JSON.stringify({ at: stamp, run, id: r.id, status: r.status, ms: r.ms, examined: r.examined, tier: r.tier }),
     )
     .join('\n');
-  appendFileSync(path, lines + '\n');
+  try {
+    appendFileSync(path, `${lines}\n${context ? `${JSON.stringify(context)}\n` : ''}`);
+  } catch (error: any) {
+    console.error(`  the gate ledger could not be written (${error?.code ?? 'unknown error'}); this run is not recorded.`);
+  }
 }
 
 export type BudgetReport =
@@ -442,6 +458,7 @@ export function ledgerBudget(repoRoot: string, recent = 10, minimumRuns = 3): Bu
       unreadable++;
       continue;
     }
+    if (row?.kind === 'run') continue;
     if (typeof row?.run !== 'string' || typeof row?.tier !== 'string' || typeof row?.ms !== 'number') {
       unreadable++;
       continue;
@@ -521,6 +538,10 @@ export function checkCommand(
   mode: RunMode = {},
   log: (line: string) => void = console.log,
 ): number {
+  const run = new Date().toISOString();
+  const recording = loadRegistry(root).runner.ledger !== false;
+  const tree = recording ? treeState(root) : null;
+  const started = performance.now();
   let runs: GateRun[];
   try {
     runs = runGates(root, tier, undefined, undefined, mode);
@@ -554,7 +575,10 @@ export function checkCommand(
     }
     return 1;
   }
-  appendLedger(root, runs, stamp);
+  const ms = Math.round(performance.now() - started);
+  if (tree) {
+    appendLedger(root, runs, stamp, run, runRow({ run, ms, requested: tier, gates: runs.length, surface: 'cli' }, tree));
+  }
 
   log(c.bold(`\nrungs check — ${root}${tier ? ` (${tier} tier)` : ''}\n`));
   const mark = { pass: c.green('pass'), fail: c.red('FAIL'), unimplemented: c.yellow('unimpl'), error: c.red('error') };
