@@ -2,11 +2,11 @@
 id: WI-110
 title: Evidence-driven evolution of Rungs
 type: epic
-status: proposed
+status: accepted
 branch:
 created: 2026-12-28
 updated: 2026-12-28
-related: [ADR-0005, ADR-0012, WI-101, WI-106, WI-107]
+related: [ADR-0005, ADR-0012, ADR-0013, WI-101, WI-106, WI-107]
 epic:
 children: [WI-111, WI-112, WI-113, WI-114, WI-115, WI-116, WI-117, WI-118, WI-119, WI-120, WI-121, WI-122]
 ---
@@ -23,8 +23,9 @@ The cost of not doing this: controls keep accumulating, and nobody can say which
 
 ## Decision
 
-Awaiting the owner. Accepting this epic accepts the direction, not its children. Each child is
-decided on its own.
+`accepted` — 2026-12-28, by the owner, **for Phase 1 only**: WI-111, WI-112, WI-113 and WI-114, with the
+ledger exception in ADR-0012. Accepting this epic accepts the direction, not its other children. Each
+of those is decided on its own.
 
 ## Plan
 
@@ -36,8 +37,8 @@ decided on its own.
 
 ### Impacts
 
-- Core CLI, and the `gates`, `backlog`, `workflows`, `instructions` and `ci` modules. One proposed
-  decision, [ADR-0012](../../decisions/ADR-0012-run-context-and-derived-delivery-facts.md).
+- Core CLI, and the `gates`, `backlog`, `workflows`, `instructions` and `ci` modules. One accepted
+  decision, [ADR-0012](../../decisions/ADR-0012-ledger-records-run-context.md).
 
 ### Approach
 
@@ -45,11 +46,11 @@ decided on its own.
 | --- | --- | --- | --- |
 | 1 | [WI-111](WI-111-separate-backlog-id-checks.md) Give each backlog id gate its own rule, and make the blocker scan fast | S | none |
 | 1 | [WI-112](WI-112-state-what-check-runs.md) Say which tiers `check` runs, everywhere it is documented | S | none |
-| 1 | [WI-113](WI-113-run-context-row.md) Record the context of each gate run | M | ADR-0012 point 1 accepted by the owner |
+| 1 | [WI-113](WI-113-run-context-row.md) Record the context of each gate run | M | ADR-0012 (accepted) |
 | 1 | [WI-114](WI-114-evidence-report.md) Report what each gate costs and how often it fires | M | none to start; WI-113 for run context in the output |
 | 2 | [WI-115](WI-115-portable-check-results.md) Write a check result to a file, and read results from other checkouts | M | WI-113, WI-114 |
 | 2 | [WI-116](WI-116-command-gate-time-limits.md) Let a command gate declare a time limit, and separate "could not run" from "refused" | M | WI-113 |
-| 2 | [WI-118](WI-118-delivery-facts-from-git.md) Derive delivery facts from git, with coverage | M | WI-114; ADR-0012 points 2 and 3 accepted by the owner |
+| 2 | [WI-118](WI-118-delivery-facts-from-git.md) Derive delivery facts from git, with coverage | M | WI-114; ADR-0013 accepted by the owner |
 | 2 | [WI-119](WI-119-read-only-pilot.md) Pilot the evidence report on a private consumer, read-only | S | WI-114; owner access to the consumer |
 | 3 | [WI-117](WI-117-review-a-control.md) Give controls a way out: review, merge, retier or retire with evidence | S | WI-114; at least one owner-reviewed report |
 | 3 | [WI-122](WI-122-handoff-and-completion-evidence.md) Say what a stopped agent hands over, and what a finished item proves | S | none |
@@ -59,14 +60,15 @@ decided on its own.
 
 ```mermaid
 flowchart LR
-  A[ADR-0012 decision] --> W113[WI-113 run row]
+  A[ADR-0012 accepted] --> W113[WI-113 run row]
+  B[ADR-0013 decision]
   W111[WI-111 backlog gates]
   W112[WI-112 check wording]
   W114[WI-114 report]
   W113 --> W115[WI-115 result files]
   W114 --> W115
   W113 --> W116[WI-116 time limits]
-  A --> W118[WI-118 git facts]
+  B --> W118[WI-118 git facts]
   W114 --> W118
   W114 --> W119[WI-119 pilot]
   W119 --> W117[WI-117 control review]
@@ -90,7 +92,7 @@ any change to a consumer repository. Dispositions and reopening conditions are i
 
 ## Execution
 
-Not started.
+Phase 1 was implemented on 2026-12-28 and is in review. Phases 2 to 5 have not started.
 
 ## Review
 

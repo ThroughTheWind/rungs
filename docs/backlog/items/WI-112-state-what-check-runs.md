@@ -2,8 +2,8 @@
 id: WI-112
 title: "Say which tiers `check` runs, everywhere it is documented"
 type: docs
-status: proposed
-branch:
+status: review
+branch: claude/project-thread-9pjtvx
 created: 2026-12-28
 updated: 2026-12-28
 related: [WI-110, F-067, ADR-0008]
@@ -18,11 +18,11 @@ to run it constantly ([assessment §4.4](../../design/evidence-evolution-2026-12
 
 ## Decision
 
-Awaiting the owner. Nothing here is accepted.
+`accepted` — 2026-12-28, by the owner, as part of the first milestone.
 
 ## Plan
 
-> Proposed scope, to be confirmed if accepted. Requirement ids are defined in
+> Requirement ids are defined in
 > [`evidence-layer.md`](../../design/evidence-layer.md).
 
 Phase 1 · complexity S · depends on: none.
@@ -56,8 +56,14 @@ Any change to tier semantics or the default.
 
 ## Execution
 
-Not started.
+Implemented 2026-12-28. The concurrency table and the `gates` and `concurrency` fragments name
+`check fast` for the constant loop and say plain `check` runs every tier. `module-commands-exist` now
+refuses the old wording. Selection behaviour is untouched.
 
 ## Review
 
-Not started.
+- The extended gate fails on both original texts and passes on the corrected ones.
+- It reads a wrapped sentence whole, by test.
+- Existing tier tests pass unchanged.
+- **Not covered:** the gate reads `modules/` only. The README and this repository's `AGENTS.md` were
+  corrected by hand.

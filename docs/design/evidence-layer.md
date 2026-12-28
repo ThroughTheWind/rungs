@@ -1,9 +1,10 @@
 # Evidence layer: specification and architecture
 
-> **Status: proposed 2026-12-28 under [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md).
-> No requirement here is implemented unless it says "existing".**
+> **Status: Phase 1 accepted and implemented 2026-12-28 under
+> [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md). Every requirement of a later phase
+> is proposed and not implemented.**
 >
-> **Authoritative for, once accepted:** what Rungs records about its own runs, how that record is
+> **Authoritative for, in accepted phases:** what Rungs records about its own runs, how that record is
 > read, and how it may be used to change a control. **Not authoritative for:** what Rungs is
 > ([product brief](product-brief.md)), what each module ships ([module catalog](module-catalog.md)),
 > tier semantics ([ADR-0008](../decisions/ADR-0008-gate-tiers-are-levels.md)) or the refusals in
@@ -40,7 +41,7 @@ or gate holds the requirement; "review-only" means a person does.
 
 | Id | Requirement | Phase | Held by |
 | --- | --- | --- | --- |
-| EVO-101 | Every recorded run appends exactly one run row carrying: schema version, run id, start time, total wall-clock, Rungs version, requested tier or `all`, number of gates selected, `HEAD` commit, whether tracked content differed from `HEAD`, whether untracked files existed, OS family, Node major version, and surface (`cli`, `ui` or `land`, plus whether `CI` was set) | 1 | gated |
+| EVO-101 | Every recorded run appends exactly one run row carrying: schema version, run id, start time, total wall-clock, Rungs version, requested tier or `all`, number of gates selected, `HEAD` commit, whether tracked content differed from `HEAD`, whether untracked files existed, OS family, Node major version, and surface (`cli` or `ui`, plus whether `CI` was set). `land` checks scratch trees and records nothing, as before | 1 | gated |
 | EVO-102 | A run row never contains a user name, host name, absolute path, branch name, prompt, command output or finding text | 1 | gated |
 | EVO-103 | Existing gate rows keep their fields and meaning. The 0.5.0 readers ignore a run row without error | 1 | gated |
 | EVO-104 | A gate that timed out or could not start is recorded with that reason, separately from one that fired. It still blocks | 2 | gated |
@@ -58,7 +59,7 @@ or gate holds the requirement; "review-only" means a person does.
 | EVO-205 | Observations are phrased as facts or questions. No score, grade, ranking by value or recommendation to remove a gate is printed | 1 | review-only |
 | EVO-206 | `--from <file>` adds documents written by EVO-106. Runs are deduplicated by run id. Two different contents for one run id are reported as a conflict and neither is used | 2 | gated |
 | EVO-207 | `--json` prints the same facts in a versioned form | 2 | gated |
-| EVO-208 | Delivery facts are derived from git when the report runs and are never stored: status transitions of work items, and commits of type `fix` that cite an item already `done`. Each figure shows its coverage. The words "rework rate" are not used | 2, needs [ADR-0012](../decisions/ADR-0012-run-context-and-derived-delivery-facts.md) | gated |
+| EVO-208 | Delivery facts are derived from git when the report runs and are never stored: status transitions of work items, and commits of type `fix` that cite an item already `done`. Each figure shows its coverage. The words "rework rate" are not used | 2, needs [ADR-0013](../decisions/ADR-0013-delivery-facts-derived-from-git.md) | gated |
 
 ### Control lifecycle
 
@@ -103,7 +104,8 @@ or gate holds the requirement; "review-only" means a person does.
 | EVO-905 | `rungs eject` keeps recording and `check`; the report is a CLI feature and is not retained |
 | EVO-906 | Nothing depends on a particular agent, model or harness. A repository with only human contributors gets every Phase 1 and 2 feature |
 
-The numbers in EVO-902 and EVO-903 are budgets I chose. They are not measurements.
+The numbers in EVO-902 and EVO-903 are budgets I chose, not measurements. On Linux on 2026-12-28,
+reading the tree and building the row took a median of 47 ms over 15 calls in this repository.
 
 ## 5. Module responsibilities
 
@@ -155,18 +157,21 @@ an agent making a reviewable commit.
 ### 6.2 Data model
 
 ```json
-{"kind":"run","v":1,"run":"2026-12-28T09:00:00.000Z","ms":9159,"rungs":"0.6.0",
- "tier":"all","gates":32,"head":"<commit>","dirty":false,"untracked":true,
- "os":"linux","node":22,"surface":"cli","ci":false}
+{"kind":"run","v":1,"run":"2026-12-28T09:00:00.000Z","tier":"(run)","ms":6584,
+ "rungs":"0.5.0","requested":"all","gates":32,"head":"<commit>","dirty":false,
+ "untracked":true,"os":"linux","node":22,"surface":"cli","ci":false}
 ```
 
+- `requested` is the tier asked for. `tier` is a fixed value that names no tier: version 0.5.0 sums
+  `ms` by `tier`, and this keeps its budget report unchanged.
+- The tree is read before the gates run, because that is the tree they examine.
 - The gate row is unchanged. It gains an optional `reason` (`timeout` or `could-not-start`) only when
   EVO-104 applies.
 - **Correlation** happens at read time through `head`. A commit leads to its work item and, where the
   harness adds a trailer, to its session. Neither is copied into the ledger.
 - A dirty tree is marked, because its content cannot be recovered from the commit. Results from it
   count for cost and firing, and never as evidence about the revision.
-- The run row is written once, after the gates. An interrupted run leaves no run row, and any gate
+- The run row is written once, after the gates, in the same append. An interrupted run leaves no run row, and any gate
   rows it left are reported as lacking context.
 - The result document wraps the same rows with `findings`. Findings can quote repository text, so
   this file is as sensitive as the repository. The ledger is not.

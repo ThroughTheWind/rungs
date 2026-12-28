@@ -2,8 +2,8 @@
 id: WI-114
 title: Report what each gate costs and how often it fires
 type: feature
-status: proposed
-branch:
+status: review
+branch: claude/project-thread-9pjtvx
 created: 2026-12-28
 updated: 2026-12-28
 related: [WI-110, ADR-0005, WI-113]
@@ -18,11 +18,11 @@ Every finding in [assessment §4](../../design/evidence-evolution-2026-12-27.md)
 
 ## Decision
 
-Awaiting the owner. Nothing here is accepted.
+`accepted` — 2026-12-28, by the owner, as part of the first milestone.
 
 ## Plan
 
-> Proposed scope, to be confirmed if accepted. Requirement ids are defined in
+> Requirement ids are defined in
 > [`evidence-layer.md`](../../design/evidence-layer.md).
 
 Phase 1 · complexity M · depends on: none to start; WI-113 for run context in the output.
@@ -56,8 +56,17 @@ Structured output and other checkouts (WI-115), one-gate view (WI-117), delivery
 
 ## Execution
 
-Not started.
+Implemented 2026-12-28 as `rungs doctor --evidence`, reading through `collectEvidence` in
+`src/evidence.ts`. Its own registry comparison found a second pair of gates that perform one check,
+recorded as F-071.
 
 ## Review
 
-Not started.
+- On this repository's ledger as of 2026-09-16 it reproduces 44.8%, 18.5% and 18.1%.
+- It names the two backlog gates as identical before WI-111 and not after.
+- Absent, disabled, legacy, damaged and very small ledgers have fixtures. The repository's digest is
+  equal before and after a report.
+- On a copy of the private consumer's ledger it reproduces the hand measurements: the same two gates
+  take 51.3% and 32.7% of recorded time.
+- 20,000 rows are read inside the two-second budget, by test on Linux.
+- **Awaiting the owner:** whether the wording stays factual (EVO-205).

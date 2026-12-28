@@ -2,8 +2,8 @@
 id: WI-111
 title: Give each backlog id gate its own rule, and make the blocker scan fast
 type: chore
-status: proposed
-branch:
+status: review
+branch: claude/project-thread-9pjtvx
 created: 2026-12-28
 updated: 2026-12-28
 related: [WI-110, F-065, F-066]
@@ -20,11 +20,11 @@ here, more in a larger backlog, and a failure that names the right rule.
 
 ## Decision
 
-Awaiting the owner. Nothing here is accepted.
+`accepted` — 2026-12-28, by the owner, as part of the first milestone.
 
 ## Plan
 
-> Proposed scope, to be confirmed if accepted. Requirement ids are defined in
+> Requirement ids are defined in
 > [`evidence-layer.md`](../../design/evidence-layer.md).
 
 Phase 1 · complexity S · depends on: none.
@@ -59,8 +59,20 @@ The cost of `gates-self-tests-both-directions` (F-070, handled by WI-117). Any c
 
 ## Execution
 
-Not started.
+Implemented 2026-12-28. `[stale_blocker]` names the gate that owns it, and `selectEngineTable` hands each
+gate its own rule. A table frozen by an earlier eject has no named owner and keeps evaluating both.
+The scan finds the phrase first and reads the preceding window afterwards.
+
+Found on the way: the replaced expression reports only the last of two claims that share one
+60-character window. That is preserved, not fixed, and recorded as F-072.
 
 ## Review
 
-Not started.
+- **One violation, one gate:** `test/evidence.test.js` fails exactly one gate for each rule.
+- **Same verdicts:** all bundled fixtures pass. Old and new matching agree on 1,200,000 generated
+  cases holding 217,577 claims, including shared windows and every line terminator. The committed test
+  repeats 120,000 of them.
+- **Cost:** `node src/cli.ts check` on 2026-12-28 gave 8 ms and 9 ms, against 1,040 ms and 1,031 ms on the
+  same machine the day before. The full run went from about 11,100 ms to about 6,600 ms.
+- **Not explained by this item:** self-test time also fell in the later runs, so the saving that belongs
+  here is about 2,000 ms.

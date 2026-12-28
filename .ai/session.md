@@ -7,11 +7,10 @@ Keep it short. This document is read at the start of every session, and a long o
 
 ## Current objective
 
-No implementation is active. [WI-110](../docs/backlog/items/WI-110-evidence-driven-evolution.md)
-and its children were **proposed** on 2026-12-28 from an [assessment](../docs/design/evidence-evolution-2026-12-27.md),
-a [specification](../docs/design/evidence-layer.md) and a proposed
-[ADR-0012](../docs/decisions/ADR-0012-run-context-and-derived-delivery-facts.md). The owner has accepted
-none of them, and implementation waits for that. [WI-109](../docs/backlog/archive/WI-109-adjacent-practices.md)
+The first milestone of [WI-110](../docs/backlog/items/WI-110-evidence-driven-evolution.md) (WI-111 to
+WI-114) was accepted and implemented on 2026-12-28 and is in review. Later phases, and
+[ADR-0013](../docs/decisions/ADR-0013-delivery-facts-derived-from-git.md), await the owner. The
+[specification](../docs/design/evidence-layer.md) says what is built and what is proposed. [WI-109](../docs/backlog/archive/WI-109-adjacent-practices.md)
 closed on 2026-09-16 with a [second research document](../docs/research/adjacent-practices-2026-09-16.md):
 nine adjacent practices (instruction-file standards, Ruler, Beads and Backlog.md, Spec Kit,
 guardrail hooks, agent memory, parallel worktrees, agentic-PR studies, AI reviewers) and five
@@ -33,7 +32,7 @@ is published, while the maintained Arena Lab pin still needs its own authorized 
 
 ## In progress
 
-The checkout is on `main`. `items/` holds WI-063, WI-064, WI-106, WI-107 and WI-110 to WI-122. F-056, F-064 and F-065 to F-070
+The checkout is on `main`. `items/` holds WI-063, WI-064, WI-106, WI-107 and WI-110 to WI-122. F-056, F-064 and F-068 to F-072
 are the open findings; the interface treats session prose as authored source, and WI-106 proposes the
 explicit-reference contract that would let a gate close F-056. The local interface is unreleased; `changelog.d/WI-100.md`,
 `WI-103.md`, `WI-104.md` and `WI-105.md` await the next separately authorized release. Nothing has
@@ -49,7 +48,7 @@ Current-work status comes from item files, not this handoff's prose.
 
 ## Up next
 
-0. Wait for the owner's decision on WI-110, ADR-0012 and Phase 1 (WI-111 to WI-114).
+0. Review and merge WI-111 to WI-114. Phase 2 needs its own approval.
 1. Decide WI-106 and WI-107 from the WI-101 decision record, reading the WI-108 and WI-109
    research beside it (P4, P5 and P7 are the pain points they touch; Beads validates the demand
    for dependencies and diverges on "ready"). The six WI-109 candidates are cited, not opened. A proposal does not authorize

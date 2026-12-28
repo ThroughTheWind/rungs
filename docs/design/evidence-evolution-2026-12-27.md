@@ -5,8 +5,8 @@
 > **Not authoritative for:** the proposed behaviour, which is [`evidence-layer.md`](evidence-layer.md);
 > phase status, which is [`../roadmap.md`](../roadmap.md); or work status, which is each item's file.
 >
-> Produced for [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md). Nothing here is
-> accepted and nothing here authorizes implementation.
+> Produced for [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md). Nothing here
+> authorizes implementation; Phase 1 was accepted separately on 2026-12-28.
 
 Labels used below. **Verified**: read in source or measured, with the command. **Hypothesis**: not
 validated, with the experiment that would settle it. **Opinion**: mine, in the first person.
@@ -125,7 +125,7 @@ Overhead is what a consumer pays. "None" means no new file, field or habit.
 | Evidence report | §4.1 to §4.3 were all found by hand | **Build first** | None until run | Being read as a score |
 | Portable results | §4.5 | **Build second** | One optional CI step | Imported files can be forged or duplicated |
 | Time limits | `execSync` has no timeout; one consumer lint run took 2,754 s against a median of 94 s | **Build second** | One optional field | Killing a process tree on Windows |
-| Delivery facts from git | §4.7 | **Build second, with coverage** | None | Reads as precision it does not have. **Owner:** [ADR-0012](../decisions/ADR-0012-run-context-and-derived-delivery-facts.md) |
+| Delivery facts from git | §4.7 | **Build second, with coverage** | None | Reads as precision it does not have. **Owner:** [ADR-0013](../decisions/ADR-0013-delivery-facts-derived-from-git.md) |
 | Control review | §4.1, §4.3, §4.6 | **Extend `/harden-rule`** | One review when evidence warrants | Retiring a rare but important gate |
 | Handoff at a limit | `bounded-agent-loop` has no shared shape | **Extend one rule** | Written only when a limit fires | Becoming a form |
 | Completion evidence | A test-gaming study found the visible-to-hidden gap grew about 28 points per tenfold increase in size ([adjacent practices](../research/adjacent-practices-2026-09-16.md)) | **Extend the item template** | One line per item in review | An agent can write the line without doing the work |

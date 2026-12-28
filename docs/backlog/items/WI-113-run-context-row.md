@@ -2,8 +2,8 @@
 id: WI-113
 title: Record the context of each gate run
 type: feature
-status: proposed
-branch:
+status: review
+branch: claude/project-thread-9pjtvx
 created: 2026-12-28
 updated: 2026-12-28
 related: [WI-110, ADR-0005, ADR-0012, F-068]
@@ -18,16 +18,16 @@ after a change is possible ([assessment §2](../../design/evidence-evolution-202
 
 ## Decision
 
-Awaiting the owner. Nothing here is accepted.
+`accepted` — 2026-12-28, by the owner, as part of the first milestone.
 
 ## Plan
 
-> Proposed scope, to be confirmed if accepted. Requirement ids are defined in
+> Requirement ids are defined in
 > [`evidence-layer.md`](../../design/evidence-layer.md).
 
-Phase 1 · complexity M · depends on: ADR-0012 point 1 accepted by the owner.
+Phase 1 · complexity M · depends on: ADR-0012, accepted 2026-12-28.
 
-**Autonomy.** An agent can complete it alone once ADR-0012 point 1 is accepted. The field list is fixed; adding a field needs the owner.
+**Autonomy.** An agent can complete it alone now that ADR-0012 is accepted. The field list is fixed; adding a field needs the owner.
 
 ### Requirements
 
@@ -56,8 +56,21 @@ Reasons for a gate that could not run (WI-116), files from other checkouts (WI-1
 
 ## Execution
 
-Not started.
+Implemented 2026-12-28. `src/evidence.ts` builds the row, and `check`, the ejected runner and the
+interface's check job write it in the same append as the gate rows.
+
+Deviations, with reasons:
+
+- The requested tier is in `requested`, not `tier`. Version 0.5.0 sums `ms` by `tier` and would have
+  counted a run asked for `fast` twice.
+- `land` is not a recorded surface. It checks scratch trees and has never written to the ledger;
+  starting to would have changed what existing counts mean.
 
 ## Review
 
-Not started.
+- A test asserts the exact key set, and that the row holds no path.
+- Fixtures cover clean, modified, staged, untracked, detached, no-commit and non-git directories.
+- The published 0.5.0 `doctor` printed byte-identical output with and without run rows.
+- An unwritable ledger warns and leaves the exit code at 0.
+- **Partly verified:** added time was a median of 47 ms on Linux. Windows and macOS need the CI matrix,
+  which has not run.

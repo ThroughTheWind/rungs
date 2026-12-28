@@ -6,7 +6,7 @@ status: proposed
 branch:
 created: 2026-12-28
 updated: 2026-12-28
-related: [WI-110, ADR-0012, WI-114]
+related: [WI-110, ADR-0013, WI-114]
 epic: WI-110
 children: []
 ---
@@ -25,9 +25,9 @@ Awaiting the owner. Nothing here is accepted.
 > Proposed scope, to be confirmed if accepted. Requirement ids are defined in
 > [`evidence-layer.md`](../../design/evidence-layer.md).
 
-Phase 2 · complexity M · depends on: WI-114; ADR-0012 points 2 and 3 accepted by the owner.
+Phase 2 · complexity M · depends on: WI-114; ADR-0013 accepted by the owner.
 
-**Autonomy.** Needs the owner's decision on ADR-0012 first. An agent can then complete it.
+**Autonomy.** Needs the owner's decision on ADR-0013 first. An agent can then complete it.
 
 ### Requirements
 
@@ -36,7 +36,7 @@ Phase 2 · complexity M · depends on: WI-114; ADR-0012 points 2 and 3 accepted 
 ### Impacts
 
 - The report from WI-114, the configured backlog root and prefix, git history reading.
-- Risk: Misread as rework. ADR-0012 names the trigger that removes it.
+- Risk: Misread as rework. ADR-0013 names the trigger that removes it.
 
 ### Approach
 

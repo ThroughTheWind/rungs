@@ -149,7 +149,7 @@ on the fifth. The stale-command detector is a real gate, because its surface can
 
 ## Evidence-driven evolution, proposed
 
-**Proposed 2026-12-28, not accepted.** [WI-110](backlog/items/WI-110-evidence-driven-evolution.md) ·
+**Phase 1 accepted and implemented 2026-12-28, in review. Phases 2 to 5 proposed, not accepted.** [WI-110](backlog/items/WI-110-evidence-driven-evolution.md) ·
 [assessment](design/evidence-evolution-2026-12-27.md) · [specification](design/evidence-layer.md).
 Its phases are numbered separately from the seven above, and carry no dates.
 
@@ -168,7 +168,7 @@ to simplify. Improvement is not a phase: it is the exit test of every phase.
 
 | Phase | Prerequisite | Out of scope | Adoption and migration | Rollback | Main risk |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Owner decision on ADR-0012 point 1 | Imported results, risk, any score | Upgrade; old ledgers still read | Older versions ignore the run row | Facts read as verdicts |
+| 1 | ADR-0012, accepted 2026-12-28 | Imported results, risk, any score | Upgrade; old ledgers still read | Older versions ignore the run row | Facts read as verdicts |
 | 2 | Phase 1 released; access to the pilot repository | Uploading or fetching results | Every option off until declared | Remove the option or field | Private text in a kept file |
 | 3 | A pilot observation marked worth acting on | Automatic retirement | Through `upgrade`; wording only | Restore the control from history | Losing a guard against a rare failure |
 | 4 | WI-107 accepted | Skipping gates | Off until a route exists | Delete the declaration | Floors set too wide |

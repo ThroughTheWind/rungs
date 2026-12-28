@@ -169,8 +169,8 @@ somewhere — never silent divergence, and never forced convergence either.
   Agent Skills ecosystem, not here.
 - **No telemetry to us.** §9's instrumentation question is about a repo measuring *itself*.
 
-> **Proposed 2026-12-28, not accepted.** A repository measuring itself would be specified in
-> [`evidence-layer.md`](evidence-layer.md). It changes none of the non-goals above.
+> A repository measuring itself is specified in [`evidence-layer.md`](evidence-layer.md) (Phase 1
+> accepted 2026-12-28, later phases proposed). It changes none of the non-goals above.
 
 ## 9. Decisions
 
