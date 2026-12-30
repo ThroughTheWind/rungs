@@ -2,10 +2,10 @@
 id: WI-116
 title: "Let a command gate declare a time limit, and separate \"could not run\" from \"refused\""
 type: feature
-status: proposed
-branch:
+status: review
+branch: claude/project-thread-9pjtvx
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [WI-110, WI-113]
 epic: WI-110
 children: []
@@ -18,11 +18,11 @@ A `command` gate runs through `execSync` with no limit, so a hung validator hold
 
 ## Decision
 
-Awaiting the owner. Nothing here is accepted.
+`accepted` — 2026-12-30, by the owner.
 
 ## Plan
 
-> Proposed scope, to be confirmed if accepted. Requirement ids are defined in
+> Requirement ids are defined in
 > [`evidence-layer.md`](../../design/evidence-layer.md).
 
 Phase 2 · complexity M · depends on: WI-113.
@@ -45,7 +45,8 @@ Phase 2 · complexity M · depends on: WI-113.
 ### Acceptance criteria / tests
 
 - A gate that starts a child and grandchild leaves neither running after expiry on Windows, macOS and Linux.
-- Timeout, missing command and refusal give three distinct records, and all three block.
+- Timeout, missing command and refusal give three distinct records on POSIX, and all three block. On
+  Windows a missing command stays a refusal.
 - `land` treats a timeout as unattributable, never as inherited.
 - A registry with no limit behaves as before.
 
@@ -55,8 +56,16 @@ Retries, parallel gates, time limits for declared engines.
 
 ## Execution
 
-Not started.
+Implemented 2026-12-30 in `src/command-limit.ts` and `src/check.ts`. `execSync`'s own timeout stopped the
+shell and left its child running in a trial, so a limited gate runs under a small supervising process
+that owns the tree. Both runners and the ejected runner use it. An unlimited gate takes the old path.
+
+A gate that never gave a verdict also no longer counts toward "never fired".
 
 ## Review
 
-Not started.
+- `test/command-limit.test.js` stops a child and grandchild in both runners and proves the grandchild
+  has stopped writing.
+- With a limit that is not reached, verdict, output and exit handling equal the unlimited run.
+- `land` with a timeout at the merge, the base and the control refuses it as unverified.
+- **Pending:** Windows and macOS, from the CI matrix of the pull request.

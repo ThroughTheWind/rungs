@@ -5,7 +5,7 @@ type: feature
 status: proposed
 branch:
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [WI-110, ADR-0013, WI-114]
 epic: WI-110
 children: []
@@ -18,7 +18,8 @@ status transitions, and later fixes that cite a finished item. Both are incomple
 
 ## Decision
 
-Awaiting the owner. Nothing here is accepted.
+Awaiting the owner. **Left out of Phase 2 on 2026-12-30**: the pilot in WI-119 tries the figures once by
+hand, and the owner judges them before anything is built.
 
 ## Plan
 

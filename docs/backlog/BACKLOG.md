@@ -10,16 +10,14 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| — | | | |
+| [WI-119](items/WI-119-read-only-pilot.md) | Pilot the evidence report on a private consumer, read-only | spike | `claude/project-thread-9pjtvx` |
 
 ## Review
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| [WI-111](items/WI-111-separate-backlog-id-checks.md) | Give each backlog id gate its own rule, and make the blocker scan fast | chore | `claude/project-thread-9pjtvx` |
-| [WI-112](items/WI-112-state-what-check-runs.md) | Say which tiers `check` runs, everywhere it is documented | docs | `claude/project-thread-9pjtvx` |
-| [WI-113](items/WI-113-run-context-row.md) | Record the context of each gate run | feature | `claude/project-thread-9pjtvx` |
-| [WI-114](items/WI-114-evidence-report.md) | Report what each gate costs and how often it fires | feature | `claude/project-thread-9pjtvx` |
+| [WI-115](items/WI-115-portable-check-results.md) | Read gate ledgers kept from other checkouts | feature | `claude/project-thread-9pjtvx` |
+| [WI-116](items/WI-116-command-gate-time-limits.md) | Let a command gate declare a time limit, and separate "could not run" from "refused" | feature | `claude/project-thread-9pjtvx` |
 
 ## Planned
 
@@ -38,11 +36,8 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type |
 | --- | --- | --- |
-| [WI-115](items/WI-115-portable-check-results.md) | Write a check result to a file, and read results from other checkouts | feature |
-| [WI-116](items/WI-116-command-gate-time-limits.md) | Let a command gate declare a time limit, and separate "could not run" from "refused" | feature |
 | [WI-117](items/WI-117-review-a-control.md) | Give controls a way out: review, merge, retier or retire with evidence | feature |
 | [WI-118](items/WI-118-delivery-facts-from-git.md) | Derive delivery facts from git, with coverage | feature |
-| [WI-119](items/WI-119-read-only-pilot.md) | Pilot the evidence report on a private consumer, read-only | spike |
 | [WI-120](items/WI-120-evaluation-feasibility.md) | Find out whether a small replay of past tasks can detect a known difference | spike |
 | [WI-121](items/WI-121-plan-tier-floors.md) | Let a path set the lowest plan tier a change may claim | feature |
 | [WI-122](items/WI-122-handoff-and-completion-evidence.md) | Say what a stopped agent hands over, and what a finished item proves | docs |

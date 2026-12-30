@@ -2,10 +2,10 @@
 id: WI-111
 title: Give each backlog id gate its own rule, and make the blocker scan fast
 type: chore
-status: review
+status: done
 branch: claude/project-thread-9pjtvx
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [WI-110, F-065, F-066]
 epic: WI-110
 children: []
@@ -67,6 +67,9 @@ Found on the way: the replaced expression reports only the last of two claims th
 60-character window. That is preserved, not fixed, and recorded as F-072.
 
 ## Review
+
+Merged to `main` on 2026-12-30 as `fb749a8`, with every CI job green on Linux, Windows and macOS
+(Node 22.18 and 22) on 2026-12-29.
 
 - **One violation, one gate:** `test/evidence.test.js` fails exactly one gate for each rule.
 - **Same verdicts:** all bundled fixtures pass. Old and new matching agree on 1,200,000 generated

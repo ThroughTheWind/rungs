@@ -5,7 +5,7 @@ type: epic
 status: accepted
 branch:
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [ADR-0005, ADR-0012, ADR-0013, WI-101, WI-106, WI-107]
 epic:
 children: [WI-111, WI-112, WI-113, WI-114, WI-115, WI-116, WI-117, WI-118, WI-119, WI-120, WI-121, WI-122]
@@ -22,6 +22,9 @@ alternatives, and the [specification](../../design/evidence-layer.md) holds the 
 The cost of not doing this: controls keep accumulating, and nobody can say which to keep.
 
 ## Decision
+
+`accepted` — 2026-12-30, by the owner, for a smaller Phase 2: WI-119, WI-115 without a JSON format, and
+WI-116. WI-118 and ADR-0013 were left out and stay proposed.
 
 `accepted` — 2026-12-28, by the owner, **for Phase 1 only**: WI-111, WI-112, WI-113 and WI-114, with the
 ledger exception in ADR-0012. Accepting this epic accepts the direction, not its other children. Each
@@ -44,10 +47,10 @@ of those is decided on its own.
 
 | Phase | Item | Complexity | Depends on |
 | --- | --- | --- | --- |
-| 1 | [WI-111](WI-111-separate-backlog-id-checks.md) Give each backlog id gate its own rule, and make the blocker scan fast | S | none |
-| 1 | [WI-112](WI-112-state-what-check-runs.md) Say which tiers `check` runs, everywhere it is documented | S | none |
-| 1 | [WI-113](WI-113-run-context-row.md) Record the context of each gate run | M | ADR-0012 (accepted) |
-| 1 | [WI-114](WI-114-evidence-report.md) Report what each gate costs and how often it fires | M | none to start; WI-113 for run context in the output |
+| 1 | [WI-111](../archive/WI-111-separate-backlog-id-checks.md) Give each backlog id gate its own rule, and make the blocker scan fast | S | none |
+| 1 | [WI-112](../archive/WI-112-state-what-check-runs.md) Say which tiers `check` runs, everywhere it is documented | S | none |
+| 1 | [WI-113](../archive/WI-113-run-context-row.md) Record the context of each gate run | M | ADR-0012 (accepted) |
+| 1 | [WI-114](../archive/WI-114-evidence-report.md) Report what each gate costs and how often it fires | M | none to start; WI-113 for run context in the output |
 | 2 | [WI-115](WI-115-portable-check-results.md) Write a check result to a file, and read results from other checkouts | M | WI-113, WI-114 |
 | 2 | [WI-116](WI-116-command-gate-time-limits.md) Let a command gate declare a time limit, and separate "could not run" from "refused" | M | WI-113 |
 | 2 | [WI-118](WI-118-delivery-facts-from-git.md) Derive delivery facts from git, with coverage | M | WI-114; ADR-0013 accepted by the owner |
@@ -92,7 +95,8 @@ any change to a consumer repository. Dispositions and reopening conditions are i
 
 ## Execution
 
-Phase 1 was implemented on 2026-12-28 and is in review. Phases 2 to 5 have not started.
+Phase 1 was merged on 2026-12-30. Phase 2 is built and in review, and its pilot awaits the owner's
+marks. Phases 3 to 5 have not started.
 
 ## Review
 

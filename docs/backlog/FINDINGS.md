@@ -23,9 +23,9 @@ decision.** Recording one must cost almost nothing, or it will not happen — so
 
 | Id | What | Disposition | Reason |
 | --- | --- | --- | --- |
-| F-067 | A shipped document said plain `check` is the fast tier; it runs every tier | fixed | [WI-112](items/WI-112-state-what-check-runs.md): the texts name `check fast`, and `module-commands-exist` refuses the old wording |
-| F-066 | The stale-blocker scan took seconds because each pattern started with an optional 60-character window | fixed | [WI-111](items/WI-111-separate-backlog-id-checks.md): the phrase is found first; both gates together take under 20 ms here, with identical matches on 1,200,000 generated cases |
-| F-065 | `backlog-ids` and `backlog-stale-blocker` ran the same check, so each failure was reported by both | fixed | [WI-111](items/WI-111-separate-backlog-id-checks.md): the table names the gate that owns the blocker rule, and each gate evaluates only its own |
+| F-067 | A shipped document said plain `check` is the fast tier; it runs every tier | fixed | [WI-112](archive/WI-112-state-what-check-runs.md): the texts name `check fast`, and `module-commands-exist` refuses the old wording |
+| F-066 | The stale-blocker scan took seconds because each pattern started with an optional 60-character window | fixed | [WI-111](archive/WI-111-separate-backlog-id-checks.md): the phrase is found first; both gates together take under 20 ms here, with identical matches on 1,200,000 generated cases |
+| F-065 | `backlog-ids` and `backlog-stale-blocker` ran the same check, so each failure was reported by both | fixed | [WI-111](archive/WI-111-separate-backlog-id-checks.md): the table names the gate that owns the blocker rule, and each gate evaluates only its own |
 
 ## Closed — 2026-09-06 by the findings follow-up items
 

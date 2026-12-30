@@ -2,10 +2,10 @@
 id: WI-112
 title: "Say which tiers `check` runs, everywhere it is documented"
 type: docs
-status: review
+status: done
 branch: claude/project-thread-9pjtvx
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [WI-110, F-067, ADR-0008]
 epic: WI-110
 children: []
@@ -61,6 +61,9 @@ Implemented 2026-12-28. The concurrency table and the `gates` and `concurrency` 
 refuses the old wording. Selection behaviour is untouched.
 
 ## Review
+
+Merged to `main` on 2026-12-30 as `fb749a8`, with every CI job green on Linux, Windows and macOS
+(Node 22.18 and 22) on 2026-12-29.
 
 - The extended gate fails on both original texts and passes on the corrected ones.
 - It reads a wrapped sentence whole, by test.
