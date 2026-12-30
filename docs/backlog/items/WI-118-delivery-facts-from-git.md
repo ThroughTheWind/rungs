@@ -19,7 +19,8 @@ status transitions, and later fixes that cite a finished item. Both are incomple
 ## Decision
 
 Awaiting the owner. **Left out of Phase 2 on 2026-12-30**: the pilot in WI-119 tries the figures once by
-hand, and the owner judges them before anything is built.
+hand, and the owner judges them before anything is
+built. The owner left both figures unmarked, so nothing here asks for the feature.
 
 ## Plan
 

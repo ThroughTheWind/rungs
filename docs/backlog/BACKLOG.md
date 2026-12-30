@@ -10,12 +10,13 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| [WI-119](items/WI-119-read-only-pilot.md) | Pilot the evidence report on a private consumer, read-only | spike | `claude/project-thread-9pjtvx` |
+| — | | | |
 
 ## Review
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
+| [WI-119](items/WI-119-read-only-pilot.md) | Pilot the evidence report on a private consumer, read-only | spike | `claude/project-thread-9pjtvx` |
 | [WI-115](items/WI-115-portable-check-results.md) | Read gate ledgers kept from other checkouts | feature | `claude/project-thread-9pjtvx` |
 | [WI-116](items/WI-116-command-gate-time-limits.md) | Let a command gate declare a time limit, and separate "could not run" from "refused" | feature | `claude/project-thread-9pjtvx` |
 

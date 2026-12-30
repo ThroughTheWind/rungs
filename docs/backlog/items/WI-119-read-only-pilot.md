@@ -2,7 +2,7 @@
 id: WI-119
 title: Pilot the evidence report on a private consumer, read-only
 type: spike
-status: in_progress
+status: review
 branch: claude/project-thread-9pjtvx
 created: 2026-12-28
 updated: 2026-12-30
@@ -67,8 +67,14 @@ history. The stop rule and the marks (act, already known, not useful) were fixed
 - In my opinion those figures mislead more than they inform, because most citations are finishing
   touches.
 
-**Waiting for the owner's marks.**
+**Marks, 2026-12-30:** five of nine observations were marked act, so the stop rule does not fire. The
+five are a check that runs twice in one pipeline, a full run where the fast tier would do, a slow test
+of a checker that rarely changes, a command that needs a time limit, and results lost with each
+pipeline run. One was sent back to qualify. Three were left unmarked, and both of WI-118's figures are
+among them.
 
 ## Review
 
+- The report changed decisions in a repository it was not designed on. One owner and 12 runs do not show
+  that it generalises.
 - Only read commands ran against the consumer. Its tree hash was **not** compared before and after.

@@ -95,8 +95,8 @@ any change to a consumer repository. Dispositions and reopening conditions are i
 
 ## Execution
 
-Phase 1 was merged on 2026-12-30. Phase 2 is built and in review, and its pilot awaits the owner's
-marks. Phases 3 to 5 have not started.
+Phase 1 was merged on 2026-12-30. Phase 2 is built and in review, and its pilot met the
+condition for Phase 3, which awaits its own approval. Phases 4 and 5 have not started.
 
 ## Review
 

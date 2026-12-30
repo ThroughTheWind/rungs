@@ -68,4 +68,4 @@ A gate that never gave a verdict also no longer counts toward "never fired".
   has stopped writing.
 - With a limit that is not reached, verdict, output and exit handling equal the unlimited run.
 - `land` with a timeout at the merge, the base and the control refuses it as unverified.
-- **Pending:** Windows and macOS, from the CI matrix of the pull request.
+- The same tests passed on Windows and macOS in CI on 2026-12-30, on Node 22.18 and 22.
