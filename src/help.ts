@@ -37,6 +37,7 @@ export const FLAGS: [flag: string, blurb: string][] = [
   ['--dry-run', 'report what would happen, write nothing'],
   ['--explain', "doctor: also run the detectors over what this repo already has"],
   ['--evidence', 'doctor: only report what each gate cost and how often it fired, from the local ledger'],
+  ['--from <path>', 'doctor --evidence: also read a ledger kept from another checkout, or a folder of them; repeatable'],
   ['--confirm-paradigm', 'add: install a module this repo already solves another way'],
   ['--confirm-conflict', 'add: install a module that declares a conflict with one already here'],
   ['--into <path>', 'add: install into this repo instead of the working directory'],

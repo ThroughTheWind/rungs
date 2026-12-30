@@ -2,10 +2,10 @@
 id: WI-113
 title: Record the context of each gate run
 type: feature
-status: review
+status: done
 branch: claude/project-thread-9pjtvx
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [WI-110, ADR-0005, ADR-0012, F-068]
 epic: WI-110
 children: []
@@ -68,9 +68,12 @@ Deviations, with reasons:
 
 ## Review
 
+Merged to `main` on 2026-12-30 as `fb749a8`, with every CI job green on Linux, Windows and macOS
+(Node 22.18 and 22) on 2026-12-29.
+
 - A test asserts the exact key set, and that the row holds no path.
 - Fixtures cover clean, modified, staged, untracked, detached, no-commit and non-git directories.
 - The published 0.5.0 `doctor` printed byte-identical output with and without run rows.
 - An unwritable ledger warns and leaves the exit code at 0.
-- **Partly verified:** added time was a median of 47 ms on Linux. Windows and macOS need the CI matrix,
-  which has not run.
+- Added time was a median of 47 ms on Linux. The tests pass on Windows and macOS. The 150 ms budget
+  itself was **not measured** there.

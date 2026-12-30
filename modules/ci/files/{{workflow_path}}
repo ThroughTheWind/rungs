@@ -40,6 +40,20 @@ jobs:
       - name: Run gates
         run: node .ai/rungs.mjs check
 
+      # The gate ledger of this run is lost with the runner. To keep it, uncomment this step, then
+      # download the artifacts into a folder and run
+      # `node .ai/rungs.mjs doctor --evidence --from <folder>`. The ledger holds gate ids, timings,
+      # the commit and the platform. It holds no finding text. Rungs itself uploads nothing.
+      #
+      # - name: Keep the gate ledger
+      #   if: ${{ !cancelled() }}
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: gate-ledger
+      #     path: .ai/.gate-ledger.jsonl
+      #     include-hidden-files: true
+      #     if-no-files-found: ignore
+
   # Add a matrix job per package here rather than a workflow per package.
   # A checklist step that creates a file creates N files:
   #

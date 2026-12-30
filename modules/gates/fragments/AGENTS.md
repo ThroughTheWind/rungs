@@ -1,4 +1,4 @@
-<!-- rungs:begin gates@1.1.1 -->
+<!-- rungs:begin gates@1.2.0 -->
 ## Gates
 
 `node .ai/rungs.mjs check` runs every tier in [`.ai/gates.toml`](.ai/gates.toml): use it at a

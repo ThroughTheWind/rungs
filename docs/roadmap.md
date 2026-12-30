@@ -149,7 +149,8 @@ on the fifth. The stale-command detector is a real gate, because its surface can
 
 ## Evidence-driven evolution, proposed
 
-**Phase 1 accepted and implemented 2026-12-28, in review. Phases 2 to 5 proposed, not accepted.** [WI-110](backlog/items/WI-110-evidence-driven-evolution.md) ·
+**Phase 1 merged 2026-12-30. Phase 2 accepted 2026-12-30 in a smaller form, in review. Phases 3 to 5
+proposed, not accepted.** [WI-110](backlog/items/WI-110-evidence-driven-evolution.md) ·
 [assessment](design/evidence-evolution-2026-12-27.md) · [specification](design/evidence-layer.md).
 Its phases are numbered separately from the seven above, and carry no dates.
 
@@ -161,7 +162,7 @@ to simplify. Improvement is not a phase: it is the exit test of every phase.
 | Phase | Objective | Items | Continue only if |
 | --- | --- | --- | --- |
 | **1. Read the record** | Fix what the ledger already shows, tie each run to a tree, and report cost and firing | WI-111, WI-112, WI-113, WI-114 | The report reproduces the hand measurements, and both backlog gates together take under 200 ms here |
-| **2. Complete the record** | Keep results from other checkouts, tell "could not run" from "refused", add git facts, and pilot | WI-115, WI-116, WI-118, WI-119 | The pilot owner marks at least one observation as worth acting on |
+| **2. Complete the record** | Pilot, read results from other checkouts, and tell "could not run" from "refused" | WI-119, WI-115, WI-116 | The pilot owner marks at least one observation as worth acting on |
 | **3. Simplify** | Review controls with evidence, and settle handoff and completion wording | WI-117, WI-122 | At least one control was merged, retiered or retired, and nothing it caught was lost |
 | **4. Explain change and risk** | One declaration for routing, then plan-tier floors | WI-107, WI-121 | Routing missed no failure the full run caught, over a number of failures the owner sets beforehand |
 | **5. Test evaluation** | Find out whether a small replay can detect a known difference | WI-120 | It does. Otherwise record the negative result and stop |

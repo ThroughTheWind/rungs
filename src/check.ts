@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, readFileSync, realpathSync } from 'node:fs';
-import { execSync, spawn } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { parse } from 'smol-toml';
 import { ENGINES, isImplemented, type Finding } from './engines.ts';
@@ -9,9 +9,13 @@ import { loadAllModules } from './manifest.ts';
 import { selectEngineTable } from './engine-table.ts';
 import { frozenTableName, frozenTablesDir, isEjectedCommand, modulesRoot } from './ejected.ts';
 import { c } from './ansi.ts';
+import { limitProblem, MAX_COMMAND_OUTPUT, readReport, supervisorArgs, type LimitedResult } from './command-limit.ts';
 import { runRow, treeState, type RunRow } from './evidence.ts';
 
 export type Status = 'pass' | 'fail' | 'unimplemented' | 'error';
+
+/** Why a command gate produced no verdict. It blocks as `error`, and is never counted as a refusal (EVO-104). */
+export type NoVerdict = 'timeout' | 'could-not-start';
 
 export interface GateRun {
   id: string;
@@ -23,6 +27,7 @@ export interface GateRun {
   ms: number;
   examined: number;
   findings: Finding[];
+  reason?: NoVerdict;
   why?: string;
 }
 
@@ -33,6 +38,8 @@ export interface RegistryGate {
   engine?: string;
   table?: string;
   command?: string;
+  /** Longest a command gate may run. Absent means no limit (EVO-403). */
+  timeout_ms?: number;
   tier?: string;
   trigger?: string;
   /** A hook's tool-name pattern, for the harness that dispatches it. */
@@ -165,12 +172,22 @@ export function runGates(
   for (const g of gates) {
     const started = now();
     let outcome: GateOutcome;
-    if (g.kind === 'command' && g.command && !(mode.ejected && isFrozenGate(g))) {
-      try {
+    const badLimit = limitProblem(g);
+    if (badLimit) outcome = { status: 'error', findings: [{ message: badLimit }], examined: 0 };
+    else if (g.kind === 'command' && g.command && !(mode.ejected && isFrozenGate(g))) {
+      if (g.timeout_ms) {
+        const child = spawnSync(process.execPath, supervisorArgs(g.command, g.timeout_ms), {
+          cwd: repoRoot,
+          stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
+          windowsHide: true,
+          maxBuffer: 2 * MAX_COMMAND_OUTPUT,
+        });
+        outcome = limitedOutcome(g, repoRoot, child, readReport(String(child.output?.[3] ?? '')));
+      } else try {
         execSync(g.command, { cwd: repoRoot, stdio: 'pipe' });
         outcome = { status: 'pass', findings: [], examined: 0 };
       } catch (error) {
-        outcome = { status: 'fail', findings: [commandFailure(error, repoRoot)], examined: 0 };
+        outcome = failedCommand(error, repoRoot);
       }
     } else outcome = evaluateDeclaredGate(g, repoRoot, files);
     runs.push(gateResult(g, outcome, now() - started));
@@ -193,7 +210,49 @@ export function selectRunnerGates(repoRoot: string, tier?: string, only?: Readon
   );
 }
 
-type GateOutcome = Pick<GateRun, 'status' | 'findings' | 'examined'>;
+type GateOutcome = Pick<GateRun, 'status' | 'findings' | 'examined' | 'reason'>;
+
+/**
+ * A command that exited non-zero refused, unless the shell says it never found
+ * the command. 127 is the POSIX shells' convention for that and not proof of it;
+ * `cmd.exe` answers 1, which a real refusal also uses, so on Windows a missing
+ * command stays a refusal. It blocks either way.
+ */
+function failedCommand(error: any, repoRoot: string): GateOutcome {
+  const missing =
+    (process.platform !== 'win32' && error?.status === 127) || (error?.status == null && error?.code === 'ENOENT');
+  return {
+    status: missing ? 'error' : 'fail',
+    findings: [commandFailure(error, repoRoot)],
+    examined: 0,
+    ...(missing ? { reason: 'could-not-start' as const } : {}),
+  };
+}
+
+/** The verdict for a command that ran under `timeout_ms`, from what its supervisor reported. */
+function limitedOutcome(
+  g: RegistryGate,
+  repoRoot: string,
+  child: { stdout?: unknown; stderr?: unknown; status?: number | null; signal?: string | null; error?: any },
+  report: LimitedResult | null,
+): GateOutcome {
+  const streams = { stdout: child.stdout, stderr: child.stderr };
+  if (!report) {
+    const message = `the time limit could not be applied: ${child.error?.message ?? 'its supervising process ended without a report'}`;
+    return { status: 'error', findings: [{ message }], examined: 0 };
+  }
+  if (report.stopped === 'timeout') {
+    const output = [normalizeCommandText(child.stderr, repoRoot), normalizeCommandText(child.stdout, repoRoot)].filter(Boolean);
+    const message = [`stopped after its ${g.timeout_ms} ms limit, so it gave no verdict`, ...output].join('\n');
+    return { status: 'error', findings: [{ message, identity: 'command:timeout' }], examined: 0, reason: 'timeout' };
+  }
+  if (report.stopped === 'overflow') {
+    const failure = `command output exceeded the ${MAX_COMMAND_OUTPUT}-byte limit; output is incomplete.`;
+    return { status: 'fail', findings: [commandFailure({ ...report, ...streams }, repoRoot), { message: failure }], examined: 0 };
+  }
+  if (report.status === 0) return { status: 'pass', findings: [], examined: 0 };
+  return failedCommand({ status: report.status, signal: report.signal, code: report.error, message: report.error, ...streams }, repoRoot);
+}
 
 function evaluateDeclaredGate(g: RegistryGate, repoRoot: string, files: string[]): GateOutcome {
   let status: Status = 'pass',
@@ -259,8 +318,10 @@ export async function runGatesObserved(
   for (const gate of gates) {
     observer.start?.(gate);
     const started = Date.now();
-    const outcome =
-      gate.kind === 'command' && gate.command
+    const badLimit = limitProblem(gate);
+    const outcome: GateOutcome = badLimit
+      ? { status: 'error', findings: [{ message: badLimit }], examined: 0 }
+      : gate.kind === 'command' && gate.command
         ? await observedCommand(gate, repoRoot, observer)
         : evaluateDeclaredGate(gate, repoRoot, files);
     const result = gateResult(gate, outcome, Date.now() - started);
@@ -273,15 +334,20 @@ export async function runGatesObserved(
 function observedCommand(gate: RegistryGate, root: string, observer: RunObserver): Promise<GateOutcome> {
   return new Promise((done) => {
     // This is the registry's existing shell command, never text supplied by an HTTP request.
-    const child = spawn(gate.command!, {
-      cwd: root,
-      shell: true,
-      windowsHide: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    // A limited gate runs under the same supervisor as the synchronous runner, which reports on fd 3.
+    const limited = !!gate.timeout_ms;
+    const child = limited
+      ? spawn(process.execPath, supervisorArgs(gate.command!, gate.timeout_ms!), {
+          cwd: root,
+          windowsHide: true,
+          stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
+        })
+      : spawn(gate.command!, { cwd: root, shell: true, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let report = '';
+    if (limited) (child.stdio[3] as NodeJS.ReadableStream).on('data', (chunk) => (report += chunk));
     const chunks: Record<string, Buffer[]> = { stdout: [], stderr: [] };
     const sizes: Record<string, number> = { stdout: 0, stderr: 0 };
-    const maxBuffer = 1024 * 1024; // execSync's existing per-stream default.
+    const maxBuffer = MAX_COMMAND_OUTPUT;
     let failure: Error | undefined;
     for (const stream of ['stdout', 'stderr'] as const)
       child[stream]!.on('data', (chunk: Buffer) => {
@@ -302,6 +368,10 @@ function observedCommand(gate: RegistryGate, root: string, observer: RunObserver
       failure = error;
     });
     child.on('close', (status, signal) => {
+      if (limited) {
+        const streams = { stdout: Buffer.concat(chunks.stdout), stderr: Buffer.concat(chunks.stderr) };
+        return done(limitedOutcome(gate, root, { ...streams, status, signal, error: failure }, readReport(report)));
+      }
       if (status === 0 && !failure) return done({ status: 'pass', examined: 0, findings: [] });
       const error = {
         status,
@@ -310,9 +380,9 @@ function observedCommand(gate: RegistryGate, root: string, observer: RunObserver
         stdout: Buffer.concat(chunks.stdout),
         stderr: Buffer.concat(chunks.stderr),
       };
-      const findings = [commandFailure(error, root)];
-      if (failure) findings.push({ message: failure.message });
-      done({ status: 'fail', examined: 0, findings });
+      const outcome = failedCommand(error, root);
+      if (failure) outcome.findings.push({ message: failure.message });
+      done(outcome);
     });
   });
 }
@@ -402,7 +472,7 @@ export function appendLedger(
   const path = join(repoRoot, '.ai', '.gate-ledger.jsonl');
   const lines = runs
     .map((r) =>
-      JSON.stringify({ at: stamp, run, id: r.id, status: r.status, ms: r.ms, examined: r.examined, tier: r.tier }),
+      JSON.stringify({ at: stamp, run, id: r.id, status: r.status, ms: r.ms, examined: r.examined, tier: r.tier, reason: r.reason }),
     )
     .join('\n');
   try {
@@ -510,6 +580,8 @@ export function ledgerQuestions(repoRoot: string, gates: RegistryGate[]) {
     });
   const by = new Map<string, { total: number; failed: number }>();
   for (const r of rows) {
+    // A run that gave no verdict is neither a pass nor a refusal, so it answers neither question.
+    if (r.status !== 'pass' && r.status !== 'fail') continue;
     const e = by.get(r.id) ?? { total: 0, failed: 0 };
     e.total++;
     if (r.status === 'fail') e.failed++;

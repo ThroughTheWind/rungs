@@ -2,10 +2,10 @@
 id: WI-114
 title: Report what each gate costs and how often it fires
 type: feature
-status: review
+status: done
 branch: claude/project-thread-9pjtvx
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-30
 related: [WI-110, ADR-0005, WI-113]
 epic: WI-110
 children: []
@@ -62,6 +62,9 @@ recorded as F-071.
 
 ## Review
 
+Merged to `main` on 2026-12-30 as `fb749a8`, with every CI job green on Linux, Windows and macOS
+(Node 22.18 and 22) on 2026-12-29.
+
 - On this repository's ledger as of 2026-09-16 it reproduces 44.8%, 18.5% and 18.1%.
 - It names the two backlog gates as identical before WI-111 and not after.
 - Absent, disabled, legacy, damaged and very small ledgers have fixtures. The repository's digest is
@@ -69,4 +72,4 @@ recorded as F-071.
 - On a copy of the private consumer's ledger it reproduces the hand measurements: the same two gates
   take 51.3% and 32.7% of recorded time.
 - 20,000 rows are read inside the two-second budget, by test on Linux.
-- **Awaiting the owner:** whether the wording stays factual (EVO-205).
+- Wording (EVO-205): merged by the owner without a change.

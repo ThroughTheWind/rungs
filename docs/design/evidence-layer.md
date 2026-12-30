@@ -1,8 +1,9 @@
 # Evidence layer: specification and architecture
 
-> **Status: Phase 1 accepted and implemented 2026-12-28 under
-> [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md). Every requirement of a later phase
-> is proposed and not implemented.**
+> **Status: Phase 1 accepted and implemented 2026-12-28, Phase 2 accepted in a smaller form and
+> implemented 2026-12-30, both under [WI-110](../backlog/items/WI-110-evidence-driven-evolution.md).
+> EVO-106, EVO-207 and EVO-208 were left out of Phase 2 and are not implemented. Every requirement of
+> a later phase is proposed.**
 >
 > **Authoritative for, in accepted phases:** what Rungs records about its own runs, how that record is
 > read, and how it may be used to change a control. **Not authoritative for:** what Rungs is
@@ -44,9 +45,9 @@ or gate holds the requirement; "review-only" means a person does.
 | EVO-101 | Every recorded run appends exactly one run row carrying: schema version, run id, start time, total wall-clock, Rungs version, requested tier or `all`, number of gates selected, `HEAD` commit, whether tracked content differed from `HEAD`, whether untracked files existed, OS family, Node major version, and surface (`cli` or `ui`, plus whether `CI` was set). `land` checks scratch trees and records nothing, as before | 1 | gated |
 | EVO-102 | A run row never contains a user name, host name, absolute path, branch name, prompt, command output or finding text | 1 | gated |
 | EVO-103 | Existing gate rows keep their fields and meaning. The 0.5.0 readers ignore a run row without error | 1 | gated |
-| EVO-104 | A gate that timed out or could not start is recorded with that reason, separately from one that fired. It still blocks | 2 | gated |
+| EVO-104 | A gate that timed out or could not start is recorded with that reason, separately from one that fired. It still blocks. "Could not start" means a POSIX shell answered 127; `cmd.exe` answers 1, so on Windows a missing command stays a refusal. `land` never calls a timeout inherited | 2 | gated |
 | EVO-105 | Failure to read git state or write the ledger never changes the outcome of a check. Unknown values are recorded as `null`, never guessed | 1 | gated |
-| EVO-106 | `check --json <file>` writes one versioned document holding the run row, gate rows and findings. A run with the option and one without it return the same exit code | 2 | gated |
+| EVO-106 | *Left out 2026-12-30: the ledger of a fresh checkout already holds exactly that run, without quoting findings. Reopen when a tool needs the findings.* `check --json <file>` writes one versioned document holding the run row, gate rows and findings. A run with the option and one without it return the same exit code | unscheduled | — |
 
 ### Reporting
 
@@ -57,9 +58,9 @@ or gate holds the requirement; "review-only" means a person does.
 | EVO-203 | The report states its span, the number of runs, rows without run context, unreadable rows, and that runs in other checkouts are absent | 1 | gated |
 | EVO-204 | The report names registered gates whose engine and resolved table are identical, because they perform the same check | 1 | gated |
 | EVO-205 | Observations are phrased as facts or questions. No score, grade, ranking by value or recommendation to remove a gate is printed | 1 | review-only |
-| EVO-206 | `--from <file>` adds documents written by EVO-106. Runs are deduplicated by run id. Two different contents for one run id are reported as a conflict and neither is used | 2 | gated |
-| EVO-207 | `--json` prints the same facts in a versioned form | 2 | gated |
-| EVO-208 | Delivery facts are derived from git when the report runs and are never stored: status transitions of work items, and commits of type `fix` that cite an item already `done`. Each figure shows its coverage. The words "rework rate" are not used | 2, needs [ADR-0013](../decisions/ADR-0013-delivery-facts-derived-from-git.md) | gated |
+| EVO-206 | `--from <path>` adds a gate ledger from another checkout, or every `.jsonl` file in a folder. An identical run counts once. Two different contents for one run id are reported as a conflict and neither is used. Rows with no run id are left out and counted. A damaged, oversized, newer or foreign file is refused by name | 2 | gated |
+| EVO-207 | *Left out 2026-12-30: nothing reads it.* `--json` prints the same facts in a versioned form | unscheduled | — |
+| EVO-208 | *Deferred 2026-12-30: tried once by hand in the pilot ([WI-119](../backlog/items/WI-119-read-only-pilot.md)).* Delivery facts are derived from git when the report runs and are never stored: status transitions of work items, and commits of type `fix` that cite an item already `done`. Each figure shows its coverage. The words "rework rate" are not used | 2, needs [ADR-0013](../decisions/ADR-0013-delivery-facts-derived-from-git.md) | gated |
 
 ### Control lifecycle
 
@@ -77,7 +78,7 @@ or gate holds the requirement; "review-only" means a person does.
 | --- | --- | --- | --- |
 | EVO-401 | Gates that share an engine report only findings of their own rule. The same rule is not evaluated twice in one run | 1 | gated |
 | EVO-402 | Every shipped sentence about `check` states the tiers it runs. Behaviour without a tier is unchanged | 1 | gated |
-| EVO-403 | A `command` gate may declare `timeout_ms`. When it expires, the gate's process tree is stopped and EVO-104 applies. Without it, behaviour is unchanged | 2 | gated |
+| EVO-403 | A `command` gate may declare `timeout_ms`. When it expires, the gate's process tree is stopped and EVO-104 applies. Without it, behaviour is unchanged. An unusable limit blocks by name. A process that detached itself is out of reach | 2 | gated |
 | EVO-404 | Validation routing explains which gates guard a change ([WI-107](../backlog/items/WI-107-validation-routing.md)). A path no route covers is named, and the handoff is the full set | 4 | gated |
 | EVO-405 | No boundary runs fewer gates because of a route, cache or prior result. `land` and release always run everything | all | gated |
 
@@ -111,14 +112,14 @@ reading the tree and building the row took a median of 47 ms over 15 calls in th
 
 | Home | Owns | Placement |
 | --- | --- | --- |
-| Core CLI | Run row, structured result, `doctor --evidence`, time limits | Core: only the runner observes these |
+| Core CLI | Run row, `doctor --evidence`, reading other ledgers, time limits | Core: only the runner observes these |
 | `gates` | Registry fields `timeout_ms` and `[[route]]`; the control review section of `/harden-rule` | Existing module |
 | `backlog` | Separate id and blocker rules; completion evidence line in the template | Existing module |
 | `workflows` | Plan tiers with floors; the handoff at a limit | Existing module |
 | `instructions` | Rendered validation matrix (WI-107) | Existing module |
-| `ci` | Commented example that keeps the structured result as a build artifact | Existing module, opt-in |
+| `ci` | Commented example that keeps the ledger as a build artifact | Existing module, opt-in |
 | Harness adapter | Import of harness telemetry | Outside this specification. Deferred |
-| Evaluation companion | Trials, task snapshots, model comparison | Outside Rungs. Reads EVO-106 documents |
+| Evaluation companion | Trials, task snapshots, model comparison | Outside Rungs. Reads gate ledgers |
 
 No new module is proposed.
 
@@ -141,8 +142,7 @@ flowchart LR
   CI[CI or another checkout]
   REG --> RUN
   RUN -->|gate rows, run row| LED
-  RUN -->|"--json"| FILE[/result file/]
-  CI --> FILE
+  CI -->|"kept by the owner"| FILE[/ledger file/]
   LED --> REP
   FILE -->|"--from"| REP
   GIT --> REP
@@ -173,8 +173,7 @@ an agent making a reviewable commit.
   count for cost and firing, and never as evidence about the revision.
 - The run row is written once, after the gates, in the same append. An interrupted run leaves no run row, and any gate
   rows it left are reported as lacking context.
-- The result document wraps the same rows with `findings`. Findings can quote repository text, so
-  this file is as sensitive as the repository. The ledger is not.
+- A ledger kept from CI is the same file. It holds gate ids and timings and never finding text.
 
 ### 6.3 Flow of one control change
 
@@ -198,8 +197,7 @@ sequenceDiagram
 ### 6.4 Contracts and extension points
 
 - **Schema.** `v` changes only when a field changes meaning. Readers ignore unknown fields and kinds.
-- **Result document.** This is the interface for CI, companions and custom harnesses. It is the only
-  extension point added.
+- **The ledger file.** This is the interface for CI and companions. No second format was added.
 - **Validation boundaries.**
 
 | Boundary | Runs | Unknown is treated as |
@@ -231,11 +229,11 @@ sequenceDiagram
 | Threat | Exposure | Response |
 | --- | --- | --- |
 | Secrets, prompts or personal data in the record | Low by construction | EVO-102 is an allow-list with a test. Telemetry import is out of scope |
-| Findings quoted in a result file reach a public CI artifact | Real | Opt-in, documented where it is enabled, and the example ships commented out |
+| A ledger kept as a public CI artifact exposes gate names and timings | Low | Opt-in, documented where it is enabled, and the example ships commented out |
 | An agent edits the local ledger | Possible. Anything the agent can write, it can forge | The ledger is never accepted as proof. `land` and CI recompute |
 | An agent games a metric, such as firing counts or duration | Likely wherever a metric becomes a target | No score, no per-agent figure, no threshold that blocks on a metric |
 | A narrower route or lower floor hides a risky change | Phase 4 | EVO-405, EVO-503, and the declaration is itself routed |
-| A malicious result file passed to `--from` | Low | Parsed as data, size-capped, never executed, text printed escaped |
+| A malicious ledger passed to `--from` | Low | Parsed as data, size-capped, never executed |
 | Correlating people through commits | The history already contains it | Reports never group by author |
 
 Rungs does not sandbox agents. A budget or permission stated in a rule is a declaration, and only the

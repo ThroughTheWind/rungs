@@ -7,10 +7,10 @@ Keep it short. This document is read at the start of every session, and a long o
 
 ## Current objective
 
-The first milestone of [WI-110](../docs/backlog/items/WI-110-evidence-driven-evolution.md) (WI-111 to
-WI-114) was accepted and implemented on 2026-12-28 and is in review. Later phases, and
-[ADR-0013](../docs/decisions/ADR-0013-delivery-facts-derived-from-git.md), await the owner. The
-[specification](../docs/design/evidence-layer.md) says what is built and what is proposed. [WI-109](../docs/backlog/archive/WI-109-adjacent-practices.md)
+Phase 1 of [WI-110](../docs/backlog/items/WI-110-evidence-driven-evolution.md) is merged. Phase 2 was
+accepted on 2026-12-30: WI-115, WI-116 and the WI-119 pilot are in review. The pilot met the condition
+for Phase 3. Phases 3 to 5 and [ADR-0013](../docs/decisions/ADR-0013-delivery-facts-derived-from-git.md) await
+the owner. The [specification](../docs/design/evidence-layer.md) says what is built. [WI-109](../docs/backlog/archive/WI-109-adjacent-practices.md)
 closed on 2026-09-16 with a [second research document](../docs/research/adjacent-practices-2026-09-16.md):
 nine adjacent practices (instruction-file standards, Ruler, Beads and Backlog.md, Spec Kit,
 guardrail hooks, agent memory, parallel worktrees, agentic-PR studies, AI reviewers) and five
@@ -48,7 +48,7 @@ Current-work status comes from item files, not this handoff's prose.
 
 ## Up next
 
-0. Review and merge WI-111 to WI-114. Phase 2 needs its own approval.
+0. Merge WI-115, WI-116 and WI-119. Phase 3 needs its own approval.
 1. Decide WI-106 and WI-107 from the WI-101 decision record, reading the WI-108 and WI-109
    research beside it (P4, P5 and P7 are the pain points they touch; Beads validates the demand
    for dependencies and diverges on "ready"). The six WI-109 candidates are cited, not opened. A proposal does not authorize

@@ -551,7 +551,12 @@ export interface GateOutcome {
    * "inherited". Measured — a branch adding `./also-missing.md` on top of an
    * already-red link gate landed clean. Attribution is per finding.
    */
-  failing: { id: string; findings: (string | { identity: string; diagnostic: string })[] }[];
+  failing: {
+    id: string;
+    findings: (string | { identity: string; diagnostic: string })[];
+    /** The gate ran out of time, so its result says nothing about either tree (EVO-104). */
+    noVerdict?: boolean;
+  }[];
 }
 
 export type LandRunner = (dir: string, only?: ReadonlySet<string>) => GateOutcome;
@@ -801,6 +806,7 @@ export function land(root: string, branch: string, runner: LandRunner, dryRun = 
       const introduced: GateFailure[] = [];
       const inherited: GateFailure[] = [];
       const unverified: GateFailure[] = [];
+      const noVerdict = new Set(res.failing.filter((f) => f.noVerdict).map((f) => f.id));
       const addFinding = (target: GateFailure[], id: string, finding: GateFailureFinding) => {
         let failure = target.find((entry) => entry.id === id);
         if (!failure) {
@@ -810,6 +816,11 @@ export function land(root: string, branch: string, runner: LandRunner, dryRun = 
         failure.findings.push(finding);
       };
       for (const f of res.failing) {
+        // A timeout at the base as well is still two unknowns, never one inherited failure.
+        if (noVerdict.has(f.id)) {
+          for (const finding of f.findings) addFinding(unverified, f.id, finding);
+          continue;
+        }
         const atBase = baseAttributable ? baseFindings.get(f.id) ?? new Set<string>() : null;
         const inControl = controlAttributable ? controlFindings.get(f.id) ?? new Set<string>() : null;
         for (const finding of f.findings) {
@@ -844,7 +855,9 @@ export function land(root: string, branch: string, runner: LandRunner, dryRun = 
         lines.push(`  CONTROL UNAVAILABLE — ${controlIssue}; inherited failure cannot be established.`);
       }
       for (const f of unverified) {
-        if (controlAttributable) {
+        if (noVerdict.has(f.id)) {
+          lines.push(`  UNVERIFIED ${f.id} — ${findingDiagnostic(f.findings[0]).replace(/\n/g, '\n             ')}`);
+        } else if (controlAttributable) {
           const mismatch = (controlFindings.get(f.id)?.size ?? 0) > 0
             ? 'the detached base scratch and exact integration control reported different findings'
             : 'the exact integration control passed while the detached base scratch failed';
@@ -872,7 +885,9 @@ export function land(root: string, branch: string, runner: LandRunner, dryRun = 
           [
             `${unverifiedCount || res.failing.length} failure(s) could not be verified as inherited. ${integration} and ${greenRef} were not advanced.`,
           ],
-          `Run land from a clean detached checkout at ${integration} (${before.slice(0, 8)}) with the gate runtime available, then retry.`,
+          unverified.length && unverified.every((f) => noVerdict.has(f.id))
+            ? `A gate that runs out of time has not judged this branch. Find out why ${[...noVerdict].join(', ')} is slow, or raise its timeout_ms, then retry.`
+            : `Run land from a clean detached checkout at ${integration} (${before.slice(0, 8)}) with the gate runtime available, then retry.`,
         );
       }
 
