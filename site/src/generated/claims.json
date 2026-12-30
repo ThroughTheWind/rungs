@@ -68,7 +68,7 @@
     },
     {
       "name": "ci",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "rung": 1,
       "summary": "One workflow that runs the gate registry, a matrix instead of a file per item, and a check that keeps it that way.",
       "requires": [
@@ -86,7 +86,7 @@
     },
     {
       "name": "gates",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "rung": 1,
       "summary": "The gate runner, the registry every other module registers into, the run ledger, and the generic structural gate set.",
       "requires": [
@@ -253,6 +253,6 @@
     "fail": 0,
     "unimplemented": 0,
     "error": 0,
-    "at": "2026-12-28"
+    "at": "2026-12-30"
   }
 }

@@ -4022,6 +4022,21 @@ test('land distinguishes an inherited failure from an introduced one, and blocks
     assert.match(sneaky.lines.join('\n'), /INTRODUCED old-gate — c\.txt: brand new/);
     assert.equal(g('rev-parse', 'main'), held);
 
+    // A gate that ran out of time judged neither tree, so red at the base does not make it inherited.
+    g('branch', 'feature/slow', 'main');
+    execSync('git checkout -q feature/slow', { cwd: dir });
+    writeFileSync(join(dir, 'd.txt'), 'slow\n');
+    g('add', '-A');
+    g('commit', '-qm', 'slow');
+    g('switch', '--detach', '-q', 'main');
+    const timesOut = () => ({ pass: 0, failing: [{ id: 'slow-gate', findings: ['stopped after its 5 ms limit'], noVerdict: true }] });
+    const slow = land(dir, 'feature/slow', timesOut);
+    assert.equal(slow.ok, false, 'a timeout everywhere is still an unknown');
+    assert.match(slow.lines.join('\n'), /UNVERIFIED slow-gate — stopped after its 5 ms limit/);
+    assert.match(slow.lines.join('\n'), /raise its timeout_ms/);
+    assert.doesNotMatch(slow.lines.join('\n'), /inherited\s+slow-gate|INTRODUCED/);
+    assert.equal(g('rev-parse', 'main'), held);
+
     // A base that cannot be gated at all attributes nothing, so everything blocks.
     g('branch', 'feature/y', 'main');
     execSync('git checkout -q feature/y', { cwd: dir });

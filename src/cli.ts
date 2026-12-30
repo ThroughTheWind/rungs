@@ -715,6 +715,7 @@ function landRunner(dir: string, only?: ReadonlySet<string>) {
     // the same finding across runs, while command diagnostics can stay complete.
     failing: failing.map((r) => ({
       id: r.id,
+      ...(r.reason === 'timeout' ? { noVerdict: true } : {}),
       findings: r.findings.map((f) => {
         const prefix = f.file ? `${f.file}: ` : '';
         return {
@@ -863,11 +864,11 @@ function reportBudget(root: string) {
  * first question is where time went; that order is not a ranking of worth, and
  * there is no score, grade or suggestion to remove anything (ADR-0005 Tier C).
  */
-function cmdEvidence(root: string) {
+function cmdEvidence(root: string, from: string[] = []) {
   console.log(c.bold(`\nrungs doctor --evidence — ${root}\n`));
   let e;
   try {
-    e = collectEvidence(root);
+    e = collectEvidence(root, from);
   } catch (error: any) {
     console.log(c.red(`  the evidence could not be read: ${error?.message ?? error}\n`));
     return 1;
@@ -886,6 +887,19 @@ function cmdEvidence(root: string) {
     console.log(`  The ledger holds no readable gate rows (${count(e.unreadable, 'unreadable row')}).\n`);
   } else {
     console.log(`  ${count(e.rows, 'gate result')} from ${day(e.first)} to ${day(e.last)}\n`);
+    for (const a of e.added) {
+      const notes = [
+        a.repeated && `${count(a.repeated, 'run')} already counted`,
+        a.withoutRunId && `${count(a.withoutRunId, 'older row')} left out, because rows without a run id could be counted twice`,
+      ].filter(Boolean);
+      console.log(`  + ${count(a.runs, 'run')} from ${a.path}${notes.length ? c.dim(` (${notes.join('; ')})`) : ''}`);
+    }
+    if (e.added.length) console.log();
+    if (e.conflicts.length) {
+      console.log(c.yellow(`  ${count(e.conflicts.length, 'run')} left out: the same run id appears with different contents.`));
+      for (const run of e.conflicts.slice(0, 5)) console.log(c.dim(`    ${run}`));
+      console.log();
+    }
     const enough = e.gates.filter((g) => g.runs >= MIN_RUNS);
     const few = e.gates.filter((g) => g.runs < MIN_RUNS);
     if (enough.length) {
@@ -913,9 +927,11 @@ function cmdEvidence(root: string) {
         console.log(c.dim(`  — p50 and p90 are withheld below ${MIN_PERCENTILE_RUNS} runs.`));
       }
     }
+    const timedOut = e.gates.filter((g) => g.timedOut);
+    if (timedOut.length) console.log(`  Stopped by a time limit: ${timedOut.map((g) => `${g.id} (${g.timedOut})`).join(', ')}`);
     if (few.length) console.log(`  Too few runs to describe (under ${MIN_RUNS}): ${few.map((g) => g.id).join(', ')}`);
     if (e.registeredWithoutRuns.length) console.log(`  Registered, with no recorded run: ${e.registeredWithoutRuns.join(', ')}`);
-    if (few.length || e.registeredWithoutRuns.length || enough.some((g) => g.medianMs === null)) console.log();
+    if (timedOut.length || few.length || e.registeredWithoutRuns.length || enough.some((g) => g.medianMs === null)) console.log();
   }
 
   if (e.identical.length) {
@@ -935,9 +951,15 @@ function cmdEvidence(root: string) {
     if (e.rowsWithoutRunId) console.log(c.dim(`  · ${count(e.rowsWithoutRunId, 'older row')} cannot be tied to a run.`));
     if (e.unreadable) console.log(c.dim(`  · ${count(e.unreadable, 'row')} could not be read and are not counted.`));
   }
-  console.log(c.dim('  · Runs in CI, cloud sessions, other worktrees and other machines are absent.'));
+  console.log(
+    c.dim(
+      e.added.length
+        ? '  · Only this checkout and the files you named are included.'
+        : '  · Runs in CI, cloud sessions, other worktrees and other machines are absent. Add their ledgers with --from.',
+    ),
+  );
   console.log(c.dim('  · A gate that never fired may be guarding well, or matching nothing. The record cannot tell.'));
-  console.log(c.dim('  · A command that could not start is counted as fired: the runner does not separate them yet.\n'));
+  console.log(c.dim('  · A command that could not start is counted as fired in rows from Rungs 0.5.0 and earlier, and on Windows.\n'));
   return 0;
 }
 
@@ -1147,7 +1169,7 @@ function cmdEject(root: string, dryRun: boolean, stamp: string) {
  * target, and the user's actual path was reported back to them as an unknown module. Both
  * spellings now work, and the value never reaches `args` (WI-002).
  */
-const VALUE_FLAGS = new Set(['--set', '--port']);
+const VALUE_FLAGS = new Set(['--set', '--port', '--from']);
 
 function renderHelp(): string {
   const pad = Math.max(...COMMANDS.map(([u]) => u.length)) + 2;
@@ -1209,7 +1231,7 @@ const HARNESSES: Harness[] = flags.has('--copilot')
 // Both refusals run before dispatch, because either one means the argv the user typed is not the
 // argv any command would act on. Silently proceeding is what made the original failure so opaque.
 if (missingValue) {
-  console.log(c.red(`\n  ${missingValue} expects a value — ${missingValue === '--port' ? '--port 4317' : `${missingValue} module.param=value`}\n`));
+  console.log(c.red(`\n  ${missingValue} expects a value — ${missingValue === '--port' ? '--port 4317' : missingValue === '--from' ? '--from path/to/ledger' : `${missingValue} module.param=value`}\n`));
   process.exit(1);
 }
 if (strayOverride) {
@@ -1243,8 +1265,12 @@ switch (cmd) {
   case 'modules':
     process.exit(cmdModules(flags.has('--params')));
   case 'doctor':
+    if (flagValues['--from'] && !flags.has('--evidence')) {
+      console.error('--from adds gate records to `rungs doctor --evidence`. Add --evidence to use it.');
+      process.exit(1);
+    }
     if (flags.has('--evidence')) {
-      const code = cmdEvidence(resolve(args[0] ?? process.cwd()));
+      const code = cmdEvidence(resolve(args[0] ?? process.cwd()), flagValues['--from']);
       if (!flags.has('--explain')) process.exit(code);
     }
     process.exit(cmdDoctor(args[0] ?? process.cwd(), flags.has('--explain')));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -195,7 +195,7 @@ test('doctor --evidence gives counts, cost and sample sizes, and withholds what 
   const e = collectEvidence(f.dir);
   const gate = (id) => e.gates.find((g) => g.id === id);
   assert.deepEqual(gate('slow'), {
-    id: 'slow', registered: true, runs: 10, fired: 1, couldNotRun: 0, lastFired: '2026-09-01T00:00:04.000Z',
+    id: 'slow', registered: true, runs: 10, fired: 1, couldNotRun: 0, timedOut: 0, lastFired: '2026-09-01T00:00:04.000Z',
     medianMs: 500, p90Ms: 900, maxMs: 1000, totalMs: 5500, share: 5500 / 5565,
   });
   assert.equal(gate('few').medianMs, null);
@@ -241,6 +241,80 @@ test('gates sharing one rule are named as identical, and the separated backlog g
   assert.deepEqual(collectEvidence(f.dir).identical, []);
   f.write('.ai/gates.toml', RUNNER + declared('gates-frontmatter-valid', 'frontmatter-schema', 'gates/structural.toml') + declared('gates-rules-declare-enforcement', 'frontmatter-schema', 'gates/structural.toml'));
   assert.deepEqual(collectEvidence(f.dir).identical, [['gates-frontmatter-valid', 'gates-rules-declare-enforcement']], 'F-071');
+});
+
+test('--from adds exactly the runs another checkout recorded, once (EVO-206)', (t) => {
+  const there = repo(t, { '.ai/gates.toml': RUNNER + command('a') + command('b') });
+  const here = repo(t, { '.ai/gates.toml': RUNNER + command('a') + command('b') });
+  for (const f of [there, there, here]) assert.equal(cli(['check', f.dir]).status, 0);
+  const other = join(there.dir, LEDGER_PATH);
+
+  const once = collectEvidence(here.dir, [other]);
+  assert.deepEqual([once.rows, once.identifiableRuns, once.runsWithContext], [6, 3, 3]);
+  assert.deepEqual(once.added, [{ path: other, runs: 2, repeated: 0, withoutRunId: 0 }]);
+
+  // Downloaded artifacts: one folder each, holding copies under other names.
+  here.write('kept/one/.gate-ledger.jsonl', readFileSync(other, 'utf8'));
+  here.write('kept/two/copy.jsonl', readFileSync(other, 'utf8').replaceAll('\n', '\r\n'));
+  here.write('kept/two/notes.txt', 'not read');
+  const twice = collectEvidence(here.dir, [other, join(here.dir, 'kept')]);
+  assert.equal(twice.rows, 6);
+  assert.deepEqual(twice.added.map((a) => [a.runs, a.repeated]), [[2, 0], [0, 2], [0, 2]]);
+  assert.deepEqual(twice.gates, once.gates, 'reading a run again changes nothing');
+
+  const before = readFileSync(join(here.dir, LEDGER_PATH), 'utf8');
+  const out = cli(['doctor', here.dir, '--evidence', '--from', other, `--from=${join(here.dir, 'kept')}`]);
+  assert.equal(out.status, 0, out.stderr);
+  assert.equal(readFileSync(join(here.dir, LEDGER_PATH), 'utf8'), before, 'nothing is imported into the local ledger');
+  assert.match(plain(out.stdout), /\+ 2 runs from /);
+  assert.match(plain(out.stdout), /2 runs already counted/);
+  assert.match(plain(out.stdout), /Only this checkout and the files you named are included/);
+
+  rmSync(join(here.dir, LEDGER_PATH));
+  assert.equal(collectEvidence(here.dir, [other]).rows, 4, 'a checkout with no ledger of its own can still read one');
+});
+
+test('--from leaves out what it cannot settle, and says so', (t) => {
+  const f = repo(t, { '.ai/gates.toml': RUNNER + command('a'), [LEDGER_PATH]: `${gateRow('a', 1)}\n${gateRow('a', 2)}\n` });
+  f.write('other.jsonl', `${gateRow('a', 2, { status: 'fail' })}\n${gateRow('a', 3)}\n${JSON.stringify({ at: '2026-08-01', id: 'a', status: 'pass', ms: 1 })}\n`);
+  const e = collectEvidence(f.dir, [join(f.dir, 'other.jsonl')]);
+  assert.deepEqual(e.conflicts, ['2026-09-01T00:00:02.000Z']);
+  assert.equal(e.rows, 2, 'neither copy of the conflicting run counts, nor the row that names no run');
+  assert.equal(e.added[0].withoutRunId, 1);
+  const text = plain(cli(['doctor', f.dir, '--evidence', '--from', join(f.dir, 'other.jsonl')]).stdout);
+  assert.match(text, /1 run left out: the same run id appears with different contents/);
+  assert.match(text, /1 older row left out/);
+});
+
+test('--from refuses an unusable file by name', (t) => {
+  const f = repo(t, {
+    '.ai/gates.toml': RUNNER + command('a'),
+    'cut.jsonl': `${gateRow('a', 1)}\n${gateRow('a', 2).slice(0, 40)}`,
+    'alien.jsonl': '{"hello":"world"}\n',
+    'newer.jsonl': `${gateRow('a', 1)}\n{"kind":"run","v":2,"run":"x"}\n`,
+    'empty.jsonl': '\n',
+    'none/readme.txt': 'x',
+  });
+  truncateSync(join(f.dir, 'empty.jsonl'), 0);
+  writeFileSync(join(f.dir, 'big.jsonl'), '');
+  truncateSync(join(f.dir, 'big.jsonl'), 65 * 1024 * 1024);
+  for (const [name, why] of [
+    ['cut.jsonl', /cut\.jsonl:2: not a gate ledger row/],
+    ['alien.jsonl', /alien\.jsonl:1: not a gate ledger row/],
+    ['newer.jsonl', /newer\.jsonl:2: written by a newer Rungs/],
+    ['empty.jsonl', /empty\.jsonl: holds no gate results/],
+    ['big.jsonl', /big\.jsonl: \d+ bytes is over/],
+    ['none', /none: no \.jsonl file/],
+    ['absent.jsonl', /absent\.jsonl: no such file/],
+  ]) {
+    const out = cli(['doctor', f.dir, '--evidence', '--from', join(f.dir, name)]);
+    assert.equal(out.status, 1, name);
+    assert.match(plain(out.stdout), why);
+  }
+  const alone = cli(['doctor', f.dir, '--from', join(f.dir, 'cut.jsonl')]);
+  assert.equal(alone.status, 1);
+  assert.match(alone.stderr, /Add --evidence/);
+  assert.match(plain(cli(['doctor', f.dir, '--evidence', '--from']).stdout), /--from expects a value/);
 });
 
 test('a 20,000-row ledger is read well inside the two-second budget (EVO-903)', (t) => {

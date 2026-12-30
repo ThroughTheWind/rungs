@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { loadRegistry, loadTable, runnerGate, type RegistryGate } from './check.ts';
 import { selectEngineTable } from './engine-table.ts';
 import { rungsVersion } from './substitute.ts';
@@ -118,6 +118,8 @@ export interface GateEvidence {
   runs: number;
   fired: number;
   couldNotRun: number;
+  /** The part of `couldNotRun` that a declared limit stopped. */
+  timedOut: number;
   lastFired: string | null;
   /** Withheld (`null`) below `MIN_PERCENTILE_RUNS`. */
   medianMs: number | null;
@@ -144,6 +146,17 @@ export interface Evidence {
   modifiedTreeRuns: number;
   ciRuns: number;
   revisions: number;
+  /** Ledgers named with `--from`, in the order read (EVO-206). */
+  added: AddedLedger[];
+  /** Run ids seen with different contents. Neither copy is counted. */
+  conflicts: string[];
+}
+
+export interface AddedLedger {
+  path: string;
+  runs: number;
+  repeated: number;
+  withoutRunId: number;
 }
 
 /** Below this a percentile describes individual runs, not a distribution (EVO-202). */
@@ -156,7 +169,107 @@ function percentile(sorted: number[], p: number): number {
 
 const isText = (v: unknown): v is string => typeof v === 'string';
 
-export function collectEvidence(root: string): Evidence {
+/** Larger than any plausible ledger: 20,000 rows are about 3 MB. */
+const MAX_ADDED_BYTES = 64 * 1024 * 1024;
+
+/** The ledger files `--from` names. A folder stands for every `.jsonl` below it, as downloaded artifacts arrive. */
+function ledgerFiles(from: string[]): string[] {
+  const files = new Set<string>();
+  for (const given of from) {
+    const path = resolve(given);
+    if (!existsSync(path)) throw new Error(`--from ${given}: no such file or folder`);
+    if (!statSync(path).isDirectory()) {
+      files.add(path);
+      continue;
+    }
+    const found = readdirSync(path, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.jsonl'))
+      .map((entry) => join(entry.parentPath, entry.name))
+      .sort();
+    if (!found.length) throw new Error(`--from ${given}: no .jsonl file in this folder`);
+    for (const file of found) files.add(file);
+  }
+  return [...files];
+}
+
+/**
+ * One ledger from elsewhere, grouped by run. Stricter than the local reader: a
+ * file someone handed over is either a whole ledger or refused by name, because
+ * a truncated copy would quietly understate what it came from.
+ */
+function readAddedLedger(path: string): { runs: Map<string, string[]>; withoutRunId: number } {
+  const { size } = statSync(path);
+  if (size > MAX_ADDED_BYTES) throw new Error(`${path}: ${size} bytes is over the ${MAX_ADDED_BYTES}-byte limit`);
+  const runs = new Map<string, string[]>();
+  let withoutRunId = 0;
+  for (const [i, line] of readFileSync(path, 'utf8').split('\n').entries()) {
+    if (!line.trim()) continue;
+    let row: any;
+    try {
+      row = JSON.parse(line);
+    } catch {
+      throw new Error(`${path}:${i + 1}: not a gate ledger row, so the file is not used`);
+    }
+    if (row?.kind === 'run' ? !isRunRow(row) : !isGateRow(row)) {
+      const newer = row?.kind === 'run' && row.v > RUN_ROW_VERSION;
+      throw new Error(`${path}:${i + 1}: ${newer ? 'written by a newer Rungs' : 'not a gate ledger row'}, so the file is not used`);
+    }
+    if (!isText(row.run)) withoutRunId++;
+    else runs.set(row.run, [...(runs.get(row.run) ?? []), line.trim()]);
+  }
+  if (!runs.size && !withoutRunId) throw new Error(`${path}: holds no gate results`);
+  return { runs, withoutRunId };
+}
+
+const isRunRow = (row: any) => row?.v === RUN_ROW_VERSION && isText(row.run);
+const isGateRow = (row: any) => isText(row?.id) && isText(row?.status) && Number.isFinite(row?.ms) && row.ms >= 0;
+
+/**
+ * The local ledger's lines plus every run `--from` adds that is not already
+ * there. A run is one append, so its lines are its identity: the same lines are
+ * the same run, and different lines under one id are a conflict nobody here can
+ * settle, so neither side counts (EVO-206).
+ */
+function mergeLedgers(local: string[], from: string[]): { lines: string[]; added: AddedLedger[]; conflicts: string[] } {
+  const known = new Map<string, string[]>();
+  for (const line of local) {
+    try {
+      const run = JSON.parse(line)?.run;
+      if (isText(run)) known.set(run, [...(known.get(run) ?? []), line.trim()]);
+    } catch {
+      /* the local reader counts it as unreadable */
+    }
+  }
+  const conflicts = new Set<string>();
+  const extra: string[] = [];
+  const added: AddedLedger[] = [];
+  for (const path of ledgerFiles(from)) {
+    const ledger = readAddedLedger(path);
+    const entry: AddedLedger = { path, runs: 0, repeated: 0, withoutRunId: ledger.withoutRunId };
+    for (const [run, lines] of ledger.runs) {
+      const before = known.get(run);
+      if (!before) {
+        known.set(run, lines);
+        for (const line of lines) extra.push(line);
+        entry.runs++;
+      } else if (before.join('\n') === lines.join('\n')) entry.repeated++;
+      else conflicts.add(run);
+    }
+    added.push(entry);
+  }
+  const all = [...local, ...extra];
+  if (!conflicts.size) return { lines: all, added, conflicts: [] };
+  const kept = all.filter((line) => {
+    try {
+      return !conflicts.has(JSON.parse(line)?.run);
+    } catch {
+      return true;
+    }
+  });
+  return { lines: kept, added, conflicts: [...conflicts].sort() };
+}
+
+export function collectEvidence(root: string, from: string[] = []): Evidence {
   const { runner, gates } = loadRegistry(root);
   const registered = gates.filter(runnerGate);
   const evidence: Evidence = {
@@ -174,15 +287,24 @@ export function collectEvidence(root: string): Evidence {
     modifiedTreeRuns: 0,
     ciRuns: 0,
     revisions: 0,
+    added: [],
+    conflicts: [],
   };
   const path = join(root, LEDGER_PATH);
-  if (!existsSync(path)) return { ...evidence, state: runner.ledger === false ? 'disabled' : 'absent' };
+  if (!existsSync(path) && !from.length) return { ...evidence, state: runner.ledger === false ? 'disabled' : 'absent' };
 
-  const by = new Map<string, { ms: number[]; fired: number; couldNotRun: number; lastFired: string | null }>();
+  const local = existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter((line) => line.trim()) : [];
+  const merged = from.length ? mergeLedgers(local, from) : { lines: local, added: [], conflicts: [] };
+  evidence.added = merged.added;
+  evidence.conflicts = merged.conflicts;
+
+  const by = new Map<
+    string,
+    { ms: number[]; fired: number; couldNotRun: number; timedOut: number; lastFired: string | null }
+  >();
   const runIds = new Set<string>();
   const context = new Map<string, any>();
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    if (!line.trim()) continue;
+  for (const line of merged.lines) {
     let row: any;
     try {
       row = JSON.parse(line);
@@ -191,11 +313,11 @@ export function collectEvidence(root: string): Evidence {
       continue;
     }
     if (row?.kind === 'run') {
-      if (row.v === RUN_ROW_VERSION && isText(row.run)) context.set(row.run, row);
+      if (isRunRow(row)) context.set(row.run, row);
       else evidence.unreadable++;
       continue;
     }
-    if (!isText(row?.id) || !isText(row?.status) || !Number.isFinite(row?.ms) || row.ms < 0) {
+    if (!isGateRow(row)) {
       evidence.unreadable++;
       continue;
     }
@@ -205,12 +327,15 @@ export function collectEvidence(root: string): Evidence {
     const when: string | null = isText(row.run) ? row.run : isText(row.at) ? row.at : null;
     if (when && (!evidence.first || when < evidence.first)) evidence.first = when;
     if (when && (!evidence.last || when > evidence.last)) evidence.last = when;
-    const g = by.get(row.id) ?? { ms: [], fired: 0, couldNotRun: 0, lastFired: null };
+    const g = by.get(row.id) ?? { ms: [], fired: 0, couldNotRun: 0, timedOut: 0, lastFired: null };
     g.ms.push(row.ms);
     if (row.status === 'fail') {
       g.fired++;
       if (when && (!g.lastFired || when > g.lastFired)) g.lastFired = when;
-    } else if (row.status !== 'pass') g.couldNotRun++;
+    } else if (row.status !== 'pass') {
+      g.couldNotRun++;
+      if (row.reason === 'timeout') g.timedOut++;
+    }
     by.set(row.id, g);
   }
 
@@ -228,6 +353,7 @@ export function collectEvidence(root: string): Evidence {
         runs: sorted.length,
         fired: g.fired,
         couldNotRun: g.couldNotRun,
+        timedOut: g.timedOut,
         lastFired: g.lastFired,
         medianMs: enough ? percentile(sorted, 0.5) : null,
         p90Ms: enough ? percentile(sorted, 0.9) : null,

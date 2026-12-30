@@ -28,6 +28,10 @@ fast_budget_ms = {{fast_budget_ms}}
 # tier    = "fast"
 # command = "pwsh ./scripts/validate-doc-links.ps1"
 # why     = "Adopted 2026-01-01; predates rungs and is owned by this repo."
+#
+# `timeout_ms = 600000` on a command gate stops it, and every process it started, after ten minutes.
+# The gate then blocks as an error, recorded apart from a refusal. Without the line there is no limit.
+# A process that detaches itself on purpose is out of reach.
 
 # ── module gates ──────────────────────────────────────────────────────────────
 # Generated. Edit the owning module's parameters, not these entries.
