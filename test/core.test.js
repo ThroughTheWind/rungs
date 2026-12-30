@@ -4289,8 +4289,14 @@ test('eject ships a package-free runner whose aggregate and direct checks match 
       assert.equal(rowsAll.get(id).examined, expectedExamined, `${id} examined count matches production`);
     }
     assert.match(ejectedAll.stdout.replace(/\x1b\[[0-9;]*m/g, ''), /repo check red/, 'the failing repository command\'s output survives');
-    const ledger = readFileSync(join(dir, '.ai', '.gate-ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const recorded = readFileSync(join(dir, '.ai', '.gate-ledger.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const ledger = recorded.filter((l) => l.kind !== 'run');
     assert.equal(ledger.length, prodAll.size, 'one ledger line per gate per run');
+    // EVO-905: the ejected runner keeps recording the run's context, with the version it came from.
+    const contexts = recorded.filter((l) => l.kind === 'run');
+    assert.equal(contexts.length, 1, 'and one line for the run itself');
+    assert.equal(contexts[0].gates, prodAll.size);
+    assert.equal(contexts[0].rungs, JSON.parse(readFileSync(join(dir, '.rungs', 'ejected.json'), 'utf8')).rungsVersion);
     // ADR-0005's schema, completed by WI-088: `run` groups one run's rows, `tier` is the gate's.
     assert.deepEqual(Object.keys(ledger[0]), ['at', 'run', 'id', 'status', 'ms', 'examined', 'tier']);
     assert.equal(ledger[0].at, '2026-09-06');

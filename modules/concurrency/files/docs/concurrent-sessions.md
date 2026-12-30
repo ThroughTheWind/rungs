@@ -15,7 +15,8 @@ branch, and they cannot see each other's work.**
 | | |
 | --- | --- |
 | `node .ai/rungs.mjs session start <branch>` | Cuts from `{{green_prefix}}<branch>` — the last merge that was actually verified — not the tip. Falls back to the tip and **says so** |
-| `node .ai/rungs.mjs check` | The fast tier. Run it constantly |
+| `node .ai/rungs.mjs check fast` | The first tier declared in `.ai/gates.toml`, `fast` unless you renamed it. Run it constantly |
+| `node .ai/rungs.mjs check` | Every tier. For a deliberate question, not the loop |
 | `node .ai/rungs.mjs preflight` | The integration branch moved: did it change files *you* changed? That, not the commit count, predicts a conflict |
 | `node .ai/rungs.mjs land <branch>` | merge → verify **the merged tree** → atomically advance integration and green refs |
 | `node .ai/rungs.mjs worktrees` | What is finished and prunable. **Reports only** — removing someone else's worktree is not a script's call |

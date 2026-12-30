@@ -336,6 +336,8 @@ function ledgerState(root: string) {
       try {
         const row = JSON.parse(line);
         records.push({ line: i + 1, value: row });
+        // A run row describes the run, not a gate (ADR-0012).
+        if (object(row) && (row as any).kind === 'run') return;
         if (!object(row) || typeof row.id !== 'string' || typeof row.status !== 'string')
           issues.push({
             path: `.ai/.gate-ledger.jsonl:${i + 1}`,

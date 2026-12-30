@@ -1667,7 +1667,9 @@ function gatesView() {
       issuesBox(gates.ledger.issues),
       el('div', { class: 'toolbar' }, searchBox()),
     );
-    const rows = [...(gates.ledger.value?.records || [])].reverse().filter((row) => matches(JSON.stringify(row.value)));
+    const rows = [...(gates.ledger.value?.records || [])]
+      .reverse()
+      .filter((row) => row.value?.kind !== 'run' && matches(JSON.stringify(row.value)));
     content.push(
       rows.length
         ? table(

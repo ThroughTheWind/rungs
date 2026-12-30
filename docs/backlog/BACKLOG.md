@@ -3,7 +3,7 @@
 The board. One row per live work item, grouped by status. Items live in
 [`items/`](items/); finished work moves to [`archive/`](archive/).
 
-<!-- NEXT-ID: WI-110 -->
+<!-- NEXT-ID: WI-123 -->
 <!-- Claim from this marker and bump it on your own branch. `rungs check` refuses a duplicate. -->
 
 ## In progress
@@ -16,7 +16,10 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type | Branch |
 | --- | --- | --- | --- |
-| — | | | |
+| [WI-111](items/WI-111-separate-backlog-id-checks.md) | Give each backlog id gate its own rule, and make the blocker scan fast | chore | `claude/project-thread-9pjtvx` |
+| [WI-112](items/WI-112-state-what-check-runs.md) | Say which tiers `check` runs, everywhere it is documented | docs | `claude/project-thread-9pjtvx` |
+| [WI-113](items/WI-113-run-context-row.md) | Record the context of each gate run | feature | `claude/project-thread-9pjtvx` |
+| [WI-114](items/WI-114-evidence-report.md) | Report what each gate costs and how often it fires | feature | `claude/project-thread-9pjtvx` |
 
 ## Planned
 
@@ -28,12 +31,21 @@ The board. One row per live work item, grouped by status. Items live in
 
 | Id | Title | Type |
 | --- | --- | --- |
+| [WI-110](items/WI-110-evidence-driven-evolution.md) | Evidence-driven evolution of Rungs | epic |
 | [WI-064](items/WI-064-arena-lab-dogfood-bootstrap.md) | Bootstrap Arena Lab as the first direct Rungs consumer | epic |
 
 ## Proposed
 
 | Id | Title | Type |
 | --- | --- | --- |
+| [WI-115](items/WI-115-portable-check-results.md) | Write a check result to a file, and read results from other checkouts | feature |
+| [WI-116](items/WI-116-command-gate-time-limits.md) | Let a command gate declare a time limit, and separate "could not run" from "refused" | feature |
+| [WI-117](items/WI-117-review-a-control.md) | Give controls a way out: review, merge, retier or retire with evidence | feature |
+| [WI-118](items/WI-118-delivery-facts-from-git.md) | Derive delivery facts from git, with coverage | feature |
+| [WI-119](items/WI-119-read-only-pilot.md) | Pilot the evidence report on a private consumer, read-only | spike |
+| [WI-120](items/WI-120-evaluation-feasibility.md) | Find out whether a small replay of past tasks can detect a known difference | spike |
+| [WI-121](items/WI-121-plan-tier-floors.md) | Let a path set the lowest plan tier a change may claim | feature |
+| [WI-122](items/WI-122-handoff-and-completion-evidence.md) | Say what a stopped agent hands over, and what a finished item proves | docs |
 | [WI-106](items/WI-106-declared-work-relationships.md) | Declared work relationships and explicit session references | feature |
 | [WI-107](items/WI-107-validation-routing.md) | Validation routing from one declaration | feature |
 | [WI-063](items/WI-063-external-module-roots.md) | Resolve modules from roots outside the package, and record where each installed module came from | feature |

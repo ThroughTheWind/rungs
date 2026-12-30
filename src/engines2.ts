@@ -28,19 +28,25 @@ const exempted = (text: string, marker?: string) =>
   !!marker && new RegExp(`${marker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[ \\t]*(?!-->)\\S`).test(text);
 
 /**
- * Ids: uniqueness across the declared sources, citations that resolve, and the
- * stale-blocker rule — a document may not say it waits on work that has finished.
+ * Ids: uniqueness across the declared sources, and the stale-blocker rule — a
+ * document may not say it waits on work that has finished.
+ *
+ * One table holds both rules and `selectEngineTable` hands each gate its own:
+ * `rule: 'stale-blocker'` skips the id findings, and an absent `stale_blocker`
+ * skips the scan. Both gates used to evaluate both rules, so every failure was
+ * reported twice and every run paid twice (F-065).
  */
 export const idIntegrity: Engine = (t, root, files) => {
   const findings: Finding[] = [];
   let examined = 0;
-  const known = new Set<string>();
+  let anyId = false;
+  const blockerOnly = t.rule === 'stale-blocker';
 
   for (const [, kind] of Object.entries<any>(t.kinds ?? {})) {
     const re = new RegExp(`^\\s*id:\\s*(${kind.format})`, 'm');
     const seen = new Map<string, string>();
     for (const rel of expand(files, kind.sources)) {
-      examined++;
+      if (!blockerOnly) examined++;
       const text = read(root, rel);
       const fileId = text.match(re)?.[1] ?? rel.match(new RegExp(kind.format))?.[0];
       // A register is one file holding many ids, one per table row. Reading one
@@ -51,14 +57,14 @@ export const idIntegrity: Engine = (t, root, files) => {
         ? []
         : [...text.matchAll(new RegExp(`^\\|\\s*\\[?(${kind.format})(?:\\]\\([^)]*\\))?\\s*\\|`, 'gm'))].map((m) => m[1]);
       for (const id of fileId ? [fileId] : rowIds) {
-        known.add(id);
+        anyId = true;
         const prior = seen.get(id);
-        if (prior) findings.push({ file: rel, message: `id ${id} also claimed by ${prior}` });
-        else seen.set(id, rel);
+        if (!prior) seen.set(id, rel);
+        else if (!blockerOnly) findings.push({ file: rel, message: `id ${id} also claimed by ${prior}` });
       }
     }
     // The marker must not name an id that is already spent.
-    if (kind.marker?.file) {
+    if (kind.marker?.file && !blockerOnly) {
       const m = read(root, kind.marker.file).match(new RegExp(kind.marker.pattern));
       if (m?.[1] && seen.has(m[1])) {
         findings.push({ file: kind.marker.file, message: `NEXT marker points at ${m[1]}, already taken` });
@@ -69,22 +75,21 @@ export const idIntegrity: Engine = (t, root, files) => {
   // Stale blockers. Vocabulary is narrow on purpose: a first draft that matched
   // `until <id>` hit 29 lines of true history in one repo's own voice.
   const sb = t.stale_blocker;
-  if (sb?.phrases?.length && known.size) {
-    const scope = expand(files, ['docs/**/*.md', 'AGENTS.md', 'CLAUDE.md']).filter(
-      (f) => !expand(files, sb.scope_exclude, []).includes(f),
-    );
+  if (sb?.phrases?.length && anyId) {
+    const excluded = new Set(expand(files, sb.scope_exclude, []));
+    const scope = expand(files, ['docs/**/*.md', 'AGENTS.md', 'CLAUDE.md']).filter((f) => !excluded.has(f));
     const past = (sb.past_tense_ok ?? []).map((p: string) => p.toLowerCase());
+    if (blockerOnly) examined = scope.length;
     for (const rel of scope) {
       const text = read(root, rel);
       if (exempted(text, sb.exempt_marker)) continue;
       for (const phrase of sb.phrases) {
-        const re = new RegExp(`(.{0,${sb.negation_window ?? 60}})\\b${phrase}\\b\\s+([A-Z]{1,6}-\\d{1,4})`, 'gi');
-        for (const m of text.matchAll(re)) {
-          const lead = m[1].toLowerCase();
+        for (const claim of blockerClaims(text, phrase, sb.negation_window ?? 60)) {
+          const lead = claim.lead.toLowerCase();
           if (past.some((p: string) => lead.includes(p.split(' ')[0]) && lead.includes('was'))) continue;
           if (/\bnot\b|\bnever\b|\bno longer\b/.test(lead.slice(-30))) continue;
-          if (isDone(root, m[2], files)) {
-            findings.push({ file: rel, message: `claims to be ${phrase} ${m[2]}, which is done` });
+          if (isDone(root, claim.id, files)) {
+            findings.push({ file: rel, message: `claims to be ${phrase} ${claim.id}, which is done` });
           }
         }
       }
@@ -92,6 +97,32 @@ export const idIntegrity: Engine = (t, root, files) => {
   }
   return { findings, examined };
 };
+
+/**
+ * Every `<phrase> <ID>` with the text before it on its line, at most `window`
+ * characters and never reaching back past the previous claim.
+ *
+ * This yields exactly what `/(.{0,window})\bphrase\b\s+(ID)/gi` matched. That
+ * expression retried its optional prefix at every character of every document
+ * and was a third of all recorded gate time here (F-066); finding the phrase
+ * first makes the scan linear. When two claims share one window only the last
+ * is reported, as before.
+ */
+export function blockerClaims(text: string, phrase: string, window: number): { id: string; lead: string }[] {
+  const hits = [...text.matchAll(new RegExp(`\\b${phrase}\\b\\s+([A-Z]{1,6}-\\d{1,4})`, 'gi'))];
+  const claims: { id: string; lead: string }[] = [];
+  let consumed = 0;
+  for (let i = 0; i < hits.length; i++) {
+    let from = Math.max(consumed, hits[i].index - window);
+    for (let at = hits[i].index - 1; at >= from; at--) {
+      if (/[\n\r\u2028\u2029]/.test(text[at])) from = at + 1;
+    }
+    while (i + 1 < hits.length && hits[i + 1].index <= from + window && !/[\n\r\u2028\u2029]/.test(text.slice(from, hits[i + 1].index))) i++;
+    claims.push({ id: hits[i][1], lead: text.slice(from, hits[i].index) });
+    consumed = hits[i].index + hits[i][0].length;
+  }
+  return claims;
+}
 
 function isDone(root: string, id: string, files: string[]): boolean {
   const hit = files.find((f) => f.includes(id) && f.endsWith('.md'));

@@ -59,7 +59,7 @@
     },
     {
       "name": "backlog",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "rung": 1,
       "summary": "Work items with stable ids, an eight-status lifecycle, a board, and the three gates that keep the bookkeeping honest.",
       "requires": [
@@ -86,7 +86,7 @@
     },
     {
       "name": "gates",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "rung": 1,
       "summary": "The gate runner, the registry every other module registers into, the run ledger, and the generic structural gate set.",
       "requires": [
@@ -165,7 +165,7 @@
     },
     {
       "name": "concurrency",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "rung": 5,
       "summary": "Many sessions on one integration branch: a verified base to cut from, attributed failures, a land protocol that cannot redden the branch, and merge drivers per conflict class.",
       "requires": [
@@ -253,6 +253,6 @@
     "fail": 0,
     "unimplemented": 0,
     "error": 0,
-    "at": "2026-09-06"
+    "at": "2026-12-28"
   }
 }

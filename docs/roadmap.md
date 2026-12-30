@@ -147,6 +147,36 @@ so the imperative census is an evidence surface for `doctor --explain` alone, as
 about enforcement in either direction, measured at 0% false positives on four repositories and 15.6%
 on the fifth. The stale-command detector is a real gate, because its surface can be read.
 
+## Evidence-driven evolution, proposed
+
+**Phase 1 accepted and implemented 2026-12-28, in review. Phases 2 to 5 proposed, not accepted.** [WI-110](backlog/items/WI-110-evidence-driven-evolution.md) ·
+[assessment](design/evidence-evolution-2026-12-27.md) · [specification](design/evidence-layer.md).
+Its phases are numbered separately from the seven above, and carry no dates.
+
+The suggested order was observability, evaluation, governance, adaptive execution, improvement. This
+order differs in three ways. Evaluation moves last, because small samples cannot support it and
+nothing else needs it. Governance moves earlier, because the existing record already found controls
+to simplify. Improvement is not a phase: it is the exit test of every phase.
+
+| Phase | Objective | Items | Continue only if |
+| --- | --- | --- | --- |
+| **1. Read the record** | Fix what the ledger already shows, tie each run to a tree, and report cost and firing | WI-111, WI-112, WI-113, WI-114 | The report reproduces the hand measurements, and both backlog gates together take under 200 ms here |
+| **2. Complete the record** | Keep results from other checkouts, tell "could not run" from "refused", add git facts, and pilot | WI-115, WI-116, WI-118, WI-119 | The pilot owner marks at least one observation as worth acting on |
+| **3. Simplify** | Review controls with evidence, and settle handoff and completion wording | WI-117, WI-122 | At least one control was merged, retiered or retired, and nothing it caught was lost |
+| **4. Explain change and risk** | One declaration for routing, then plan-tier floors | WI-107, WI-121 | Routing missed no failure the full run caught, over a number of failures the owner sets beforehand |
+| **5. Test evaluation** | Find out whether a small replay can detect a known difference | WI-120 | It does. Otherwise record the negative result and stop |
+
+| Phase | Prerequisite | Out of scope | Adoption and migration | Rollback | Main risk |
+| --- | --- | --- | --- | --- | --- |
+| 1 | ADR-0012, accepted 2026-12-28 | Imported results, risk, any score | Upgrade; old ledgers still read | Older versions ignore the run row | Facts read as verdicts |
+| 2 | Phase 1 released; access to the pilot repository | Uploading or fetching results | Every option off until declared | Remove the option or field | Private text in a kept file |
+| 3 | A pilot observation marked worth acting on | Automatic retirement | Through `upgrade`; wording only | Restore the control from history | Losing a guard against a rare failure |
+| 4 | WI-107 accepted | Skipping gates | Off until a route exists | Delete the declaration | Floors set too wide |
+| 5 | Token budget approved | Ranking models | None; outside the package | None needed | A confident conclusion from noise |
+
+Adaptive execution has no phase. Declared policy is in Phases 3 and 4, and running agents is not
+something Rungs does ([brief §8](design/product-brief.md#8-non-goals)).
+
 ## Known open items
 
 - `docauth-scope-headers` and the module docs: **closed** 2026-08-14.
